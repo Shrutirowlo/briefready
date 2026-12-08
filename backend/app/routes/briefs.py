@@ -351,6 +351,8 @@ def add_question(
             priority=payload.priority,
             suggested_choices_json=payload.suggested_choices,
             status="pending",
+            voice_transcript=payload.voice_transcript,
+            source_mode=payload.source_mode,
         )
     )
     return _refresh_status_and_timestamp(db, record)

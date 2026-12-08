@@ -16,7 +16,7 @@ from ..models import (
     PasswordResetRecord,
     SessionRecord,
 )
-from ..rate_limit import auth_limiter, get_client_ip
+from ..rate_limit import auth_limiter, get_client_ip, password_reset_limiter
 from ..schemas import (
     AuthStateResponse,
     ChangePasswordRequest,
@@ -28,14 +28,18 @@ from ..schemas import (
     RegisterRequest,
     ResetPasswordRequest,
     SessionSummarySchema,
+    UpdateOnboardingStatusRequest,
     UpdateProfileRequest,
 )
 from ..security import (
     generate_secure_token,
     hash_password,
     hash_secret,
+    validate_data_url_image,
     verify_password,
 )
+from ..services.audit_service import log_security_event
+from ..services.email_service import EmailService
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -87,6 +91,10 @@ def _profile_to_schema(p: FreelancerProfileRecord) -> FreelancerProfileSchema:
             else "auto"
         ),
         strict_evidence_check=bool(p.strict_evidence_check),
+        hourly_rate=float(getattr(p, "hourly_rate", 1000.0) or 1000.0),
+        currency_code=str(getattr(p, "currency_code", "INR") or "INR"),
+        onboarding_completed=bool(p.onboarding_completed),
+        onboarding_completed_at=p.onboarding_completed_at,
         updated_at=p.updated_at,
     )
 
@@ -105,6 +113,8 @@ def _ensure_profile(db: Session, freelancer: FreelancerRecord, studio_name: str 
         skills_json=[],
         preferred_analysis_mode="auto",
         strict_evidence_check=True,
+        onboarding_completed=False,
+        onboarding_completed_at=None,
         updated_at=now_iso,
     )
     db.add(profile)
@@ -250,6 +260,16 @@ def login_freelancer(
         select(FreelancerRecord).where(FreelancerRecord.email == email)
     ).first()
     if freelancer is None or not verify_password(payload.password, freelancer.password_hash):
+        log_security_event(
+            db,
+            event_type="auth_login_failed",
+            actor_type="anonymous",
+            freelancer_id=freelancer.id if freelancer else None,
+            resource_type="auth",
+            detail=f"Failed login attempt for email '{email[:60]}'.",
+            ip_address=get_client_ip(request),
+            commit=True,
+        )
         raise AuthenticationError("Invalid email or password.")
 
     if not freelancer.is_active:
@@ -346,34 +366,89 @@ def forgot_password(
     request: Request,
     db: Session = Depends(get_db),
 ) -> ForgotPasswordResponse:
-    auth_limiter.check(f"forgot:{get_client_ip(request)}")
+    ip = get_client_ip(request)
     email = payload.email.strip().lower()
-    freelancer = db.scalars(
-        select(FreelancerRecord).where(FreelancerRecord.email == email)
-    ).first()
+    password_reset_limiter.check(f"forgot:ip:{ip}")
+    password_reset_limiter.check(f"forgot:email:{hash_secret(email)[:16]}")
 
-    simulated_token: str | None = None
+    # Check server-wide SMTP readiness before user lookup so responses never enumerate accounts
+    email_service = EmailService()
+    if not email_service.settings.is_smtp_configured:
+        raise BriefReadyError(
+            "Password reset email delivery is not configured on the server. "
+            "Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, and SMTP_FROM_EMAIL in backend/.env.",
+            status_code=503,
+            code="smtp_not_configured",
+        )
+
+    freelancer = (
+        db.scalars(select(FreelancerRecord).where(FreelancerRecord.email == email)).first()
+        if EMAIL_RE.match(email)
+        else None
+    )
+
     if freelancer is not None and freelancer.is_active:
         now = _now_dt()
+        now_iso = _iso(now)
         raw_reset = generate_secure_token()
-        db.add(
-            PasswordResetRecord(
-                id=_uid("rst"),
-                freelancer_id=freelancer.id,
-                token_hash=hash_secret(raw_reset),
-                created_at=_iso(now),
-                expires_at=_iso(now + timedelta(minutes=20)),
-                used_at=None,
+
+        # Invalidate any prior unused reset tokens for this account
+        prior_tokens = db.scalars(
+            select(PasswordResetRecord).where(
+                PasswordResetRecord.freelancer_id == freelancer.id,
+                PasswordResetRecord.used_at.is_(None),
             )
+        ).all()
+        for prev in prior_tokens:
+            prev.used_at = now_iso
+
+        reset_record = PasswordResetRecord(
+            id=_uid("rst"),
+            freelancer_id=freelancer.id,
+            token_hash=hash_secret(raw_reset),
+            created_at=now_iso,
+            expires_at=_iso(now + timedelta(minutes=20)),
+            used_at=None,
         )
+        db.add(reset_record)
         db.commit()
-        simulated_token = raw_reset
+
+        try:
+            email_service.send_password_reset_email(
+                recipient_email=freelancer.email,
+                recipient_name=freelancer.full_name,
+                raw_token=raw_reset,
+                expires_minutes=20,
+            )
+        except BriefReadyError as exc:
+            # Never leave an active reset token or falsely report success if email delivery fails
+            reset_record.used_at = _iso(_now_dt())
+            log_security_event(
+                db,
+                event_type="password_reset_delivery_failed",
+                actor_type="freelancer",
+                freelancer_id=freelancer.id,
+                resource_type="auth",
+                detail=f"Password reset email delivery failed ({exc.code}).",
+                ip_address=ip,
+            )
+            db.commit()
+            raise
+
+        log_security_event(
+            db,
+            event_type="password_reset_requested",
+            actor_type="freelancer",
+            freelancer_id=freelancer.id,
+            resource_type="auth",
+            detail="Dispatched single-use password reset email (20m expiry).",
+            ip_address=ip,
+            commit=True,
+        )
 
     return ForgotPasswordResponse(
         accepted=True,
-        delivery_mode="simulated",
-        message="If an account matches that email, a one-time reset link/token valid for 20 minutes has been prepared.",
-        simulated_reset_token=simulated_token,
+        message="If an account exists with this email, password reset instructions have been sent.",
     )
 
 
@@ -383,22 +458,23 @@ def reset_password(
     request: Request,
     db: Session = Depends(get_db),
 ) -> dict[str, bool | str]:
-    auth_limiter.check(f"reset:{get_client_ip(request)}")
+    ip = get_client_ip(request)
+    password_reset_limiter.check(f"reset:{ip}")
 
     if payload.new_password != payload.confirm_password:
         raise BriefReadyError("Passwords do not match.", status_code=422, code="password_mismatch")
 
     reset_rec = db.scalars(
         select(PasswordResetRecord).where(
-            PasswordResetRecord.token_hash == hash_secret(payload.token)
+            PasswordResetRecord.token_hash == hash_secret(payload.token.strip())
         )
     ).first()
     if reset_rec is None or reset_rec.used_at is not None:
-        raise AuthenticationError("This password reset token is invalid or has already been used.")
+        raise AuthenticationError("This password reset link is invalid or has already been used.")
 
     now = _now_dt()
     if _parse_iso(reset_rec.expires_at) <= now:
-        raise AuthenticationError("This password reset token has expired. Please request a new one.")
+        raise AuthenticationError("This password reset link has expired. Please request a new one.")
 
     freelancer = db.get(FreelancerRecord, reset_rec.freelancer_id)
     if freelancer is None or not freelancer.is_active:
@@ -419,6 +495,15 @@ def reset_password(
     for ses in active_sessions:
         ses.revoked_at = now_iso
 
+    log_security_event(
+        db,
+        event_type="password_reset_completed",
+        actor_type="freelancer",
+        freelancer_id=freelancer.id,
+        resource_type="auth",
+        detail="Password reset completed; active sessions revoked.",
+        ip_address=ip,
+    )
     db.commit()
     return {
         "reset": True,
@@ -452,7 +537,10 @@ def update_profile(
     freelancer.updated_at = now_iso
 
     profile.full_name = clean_name
-    profile.photo_url = payload.photo_url.strip() if payload.photo_url else None
+    try:
+        profile.photo_url = validate_data_url_image(payload.photo_url)
+    except ValueError as exc:
+        raise BriefReadyError(str(exc), status_code=422, code="invalid_photo_upload") from exc
     profile.professional_title = payload.professional_title.strip()
     profile.bio = payload.bio.strip()
     profile.skills_json = [s.strip() for s in payload.skills if s.strip()][:20]
@@ -461,6 +549,36 @@ def update_profile(
     profile.contact_info = payload.contact_info.strip() if payload.contact_info else None
     profile.preferred_analysis_mode = payload.preferred_analysis_mode
     profile.strict_evidence_check = payload.strict_evidence_check
+    if payload.hourly_rate is not None:
+        profile.hourly_rate = float(payload.hourly_rate)
+    if payload.currency_code is not None:
+        profile.currency_code = payload.currency_code.strip().upper()
+    profile.updated_at = now_iso
+
+    db.commit()
+    db.refresh(freelancer)
+    db.refresh(profile)
+
+    return AuthStateResponse(
+        authenticated=True,
+        freelancer=_freelancer_to_schema(freelancer),
+        profile=_profile_to_schema(profile),
+        csrf_token=session.csrf_token,
+        session_expires_at=session.expires_at,
+    )
+
+
+@router.post("/profile/onboarding", response_model=AuthStateResponse)
+def update_onboarding_status(
+    payload: UpdateOnboardingStatusRequest,
+    session: SessionRecord = Depends(get_current_session),
+    freelancer: FreelancerRecord = Depends(get_current_freelancer),
+    db: Session = Depends(get_db),
+) -> AuthStateResponse:
+    profile = _ensure_profile(db, freelancer)
+    now_iso = _iso(_now_dt())
+    profile.onboarding_completed = bool(payload.completed)
+    profile.onboarding_completed_at = now_iso if payload.completed else None
     profile.updated_at = now_iso
 
     db.commit()

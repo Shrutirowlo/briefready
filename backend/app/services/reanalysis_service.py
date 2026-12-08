@@ -18,7 +18,7 @@ from ..schemas import (
     RequirementItemSchema,
 )
 from .clarity_loop_service import ClarityLoopService, VAGUE_PHRASES
-from .evidence_service import find_quote_span
+from .evidence_service import detect_fabricated_specifics, find_quote_span
 from .extraction_service import build_final_brief
 from .gemini_service import GeminiService
 from .mapper import brief_record_to_schema
@@ -116,8 +116,21 @@ class ReanalysisService:
                 parts.append(", ".join(resp.selected_options))
             if resp.other_text and resp.other_text.strip():
                 parts.append(f"Other: {resp.other_text.strip()}")
-            if resp.text_answer and resp.text_answer.strip():
-                parts.append(resp.text_answer.strip())
+            english_voice = getattr(resp, "english_translation", None)
+            orig_voice = getattr(resp, "original_transcript", None)
+            voice_conf = getattr(resp, "transcript_confidence", None)
+            effective_text = (
+                english_voice.strip()
+                if english_voice and english_voice.strip()
+                else (resp.text_answer.strip() if resp.text_answer and resp.text_answer.strip() else "")
+            )
+            if effective_text:
+                if voice_conf == "unclear":
+                    parts.append(f"[UNCLEAR VOICE TRANSCRIPT - DO NOT AUTO-CONFIRM]: {effective_text}")
+                elif orig_voice and orig_voice.strip() and orig_voice.strip() != effective_text:
+                    parts.append(f"{effective_text} (Original {getattr(resp, 'detected_language', 'voice')}: {orig_voice.strip()})")
+                else:
+                    parts.append(effective_text)
             ans_text = " | ".join(parts).strip()
             if ans_text:
                 formatted_answers.append(
@@ -555,6 +568,7 @@ class ReanalysisService:
 
         # Verify any new requirements or risks returned by Gemini
         existing_titles = {r.title.lower() for r in brief_record.requirements}
+        combined_sources = brief_record.raw_client_request + "\n" + "\n".join(ans for _, _, _, ans in formatted_answers)
         for item in ai_out.updated_requirements:
             if item.title.lower() in existing_titles:
                 continue
@@ -563,8 +577,9 @@ class ReanalysisService:
                 item.source_evidence.lower() in ans.lower() or ans.lower() in item.source_evidence.lower()
                 for _, _, _, ans in formatted_answers
             )
+            fabricated = detect_fabricated_specifics(f"{item.title} {item.explanation}", combined_sources)
             ev_source = "original_request" if found_raw else ("client_questionnaire" if in_answers else "original_request")
-            verified = found_raw or in_answers
+            verified = (found_raw or in_answers) and not fabricated
             cat = item.category if (item.category != "confirmed" or verified) else "unclear"
             new_id = _uid("req")
             brief_record.requirements.append(
@@ -581,7 +596,14 @@ class ReanalysisService:
                     impact_level=item.impact_level,
                     scope_bucket=item.scope_bucket,
                     dependencies_json=[],
-                    origin="client_stated",
+                    origin="ai_inferred" if fabricated else "client_stated",
+                    verification_details_json={
+                        "quoteVerified": found_raw or in_answers,
+                        "semanticSupport": "weak" if fabricated else ("strong" if verified else "none"),
+                        "fabricatedSpecificsFlagged": fabricated,
+                        "downgradedFromConfirmed": item.category == "confirmed" and cat != "confirmed",
+                        "originType": "ai_suggestion" if not verified else "client_fact",
+                    },
                 )
             )
             brief_record.evidence.append(
@@ -599,6 +621,8 @@ class ReanalysisService:
             )
 
         for rk in ai_out.new_contradictions_or_risks:
+            ev_a = rk.source_evidence_a if (rk.source_evidence_a and find_quote_span(combined_sources, rk.source_evidence_a)[2]) else None
+            ev_b = rk.source_evidence_b if (rk.source_evidence_b and find_quote_span(combined_sources, rk.source_evidence_b)[2]) else None
             brief_record.risks.append(
                 RiskRecord(
                     id=_uid("risk"),
@@ -607,8 +631,8 @@ class ReanalysisService:
                     description=rk.description,
                     kind=rk.kind,
                     severity=rk.severity,
-                    source_evidence_a=rk.source_evidence_a,
-                    source_evidence_b=rk.source_evidence_b,
+                    source_evidence_a=ev_a,
+                    source_evidence_b=ev_b,
                     affected_requirements_json=[],
                     resolved=False,
                 )

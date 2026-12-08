@@ -4,25 +4,63 @@ import type {
 } from '../hooks/briefContext';
 import type {
   AuthStateResponse,
+  AcceptanceTestItem,
+  AgreementVerifyResult,
+  AmbiguityDashboard,
+  ApprovedBriefVersion,
   BackendHealth,
+  BlueprintElement,
+  BlueprintLayoutType,
+  BriefMemoryApplication,
+  BriefMemoryContextResponse,
+  ChangeRequestItem,
   ClarityLoopDashboard,
+  ClientBlueprintFeedbackItemInput,
+  ClientBlueprintPayload,
   ClientInvitationSummary,
+  ClientMemoryItem,
   ClientPortalMetadata,
   ClientPortalQuestionnairePayload,
   ClientPortalSubmitPayload,
   ClientPortalSubmitResponse,
+  ClientProfileSummary,
   ClientQuestion,
+  ClientQuestionResponse,
+  ClientVoiceAnswerResponse,
+  ConversationalNextResponse,
   CreateInvitationResponse,
   DeveloperReviewStatus,
+  ExpectationStatus,
+  FeasibilityAssessment,
+  FeasibilityConflict,
   FinalBriefContent,
   ForgotPasswordResponse,
   FreelancerProfile,
+  FreelancerVoiceQuestionsResponse,
+  GitHubCoverageDashboard,
+  GitHubIntegrationStatus,
+  GitHubRepoMapping,
+  GitHubRepoSummary,
+  GoogleIntegrationStatus,
+  JiraDashboard,
+  JiraIntegrationStatus,
+  JiraProjectMapping,
+  JiraProjectSummary,
+  MeetingAttendee,
+  MeetingItem,
+  MeetingSuggestionItem,
+  MeetingTranscriptItem,
+  MemoryCategory,
+  MemoryStatus,
+  ProductBlueprint,
   ProjectBrief,
   RequestOtpResponse,
   RequirementClarification,
   RequirementItem,
   ScopeScenario,
   SessionSummary,
+  SupportedLanguage,
+  VagueTermItem,
 } from '../types/brief';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
@@ -301,6 +339,7 @@ export function createInvitationApi(
     clientEmail?: string;
     expiresInDays?: number;
     requireEmailOtp?: boolean;
+    includeBlueprint?: boolean;
     mode?: 'auto' | 'demo' | 'gemini';
   }
 ): Promise<CreateInvitationResponse> {
@@ -389,6 +428,8 @@ export function saveClientPortalDraftApi(
     responses: ClientPortalSubmitPayload['responses'];
     featurePriorities: ClientPortalSubmitPayload['featurePriorities'];
     budgetPreference?: ClientPortalSubmitPayload['budgetPreference'];
+    preferredLanguage?: SupportedLanguage;
+    conversationalMode?: boolean;
   }
 ): Promise<{ saved: boolean; savedAt: string; answeredQuestions: number }> {
   return apiRequest<{ saved: boolean; savedAt: string; answeredQuestions: number }>(
@@ -486,6 +527,13 @@ export function changePasswordApi(payload: {
   });
 }
 
+export function updateOnboardingStatusApi(completed: boolean): Promise<AuthStateResponse> {
+  return apiRequest<AuthStateResponse>('/api/profile/onboarding', {
+    method: 'POST',
+    body: JSON.stringify({ completed }),
+  });
+}
+
 export function listSessionsApi(): Promise<SessionSummary[]> {
   return apiRequest<SessionSummary[]>('/api/auth/sessions');
 }
@@ -528,4 +576,647 @@ export function reviewClarityRequirementApi(
       body: JSON.stringify(payload),
     }
   );
+}
+
+// --- Visual Product Blueprint & Expectation Match APIs ---
+export function getBlueprintApi(briefId: string): Promise<ProductBlueprint | null> {
+  return apiRequest<ProductBlueprint | null>(`/api/briefs/${briefId}/blueprint`);
+}
+
+export function generateBlueprintApi(
+  briefId: string,
+  payload: { mode?: 'auto' | 'demo' | 'gemini'; strategy?: 'incremental' | 'fresh_unlocked' }
+): Promise<ProductBlueprint> {
+  return apiRequest<ProductBlueprint>(`/api/briefs/${briefId}/blueprint/generate`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateBlueprintScreenApi(
+  briefId: string,
+  screenId: string,
+  payload: {
+    title?: string;
+    purpose?: string;
+    layoutType?: BlueprintLayoutType;
+    expectationStatus?: ExpectationStatus;
+    freelancerApproved?: boolean;
+    elements?: BlueprintElement[];
+    editNote?: string;
+  }
+): Promise<ProductBlueprint> {
+  return apiRequest<ProductBlueprint>(`/api/briefs/${briefId}/blueprint/screens/${screenId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function resolveBlueprintFeedbackApi(
+  briefId: string,
+  feedbackId: string,
+  payload: {
+    resolution:
+      | 'accept_client_change'
+      | 'keep_original'
+      | 'counter_propose'
+      | 'mark_mutually_confirmed';
+    note?: string;
+  }
+): Promise<ProductBlueprint> {
+  return apiRequest<ProductBlueprint>(
+    `/api/briefs/${briefId}/blueprint/feedback/${feedbackId}/resolve`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function syncBlueprintToFinalBriefApi(briefId: string): Promise<ProductBlueprint> {
+  return apiRequest<ProductBlueprint>(`/api/briefs/${briefId}/blueprint/sync-final-brief`, {
+    method: 'POST',
+  });
+}
+
+export function fetchClientPortalBlueprintApi(
+  token: string,
+  payload: { accessCode: string; otpCode?: string }
+): Promise<ClientBlueprintPayload> {
+  return apiRequest<ClientBlueprintPayload>(
+    `/api/client-portal/${encodeURIComponent(token)}/blueprint`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function saveClientPortalBlueprintDraftApi(
+  token: string,
+  payload: {
+    accessCode: string;
+    otpCode?: string;
+    feedbackItems: ClientBlueprintFeedbackItemInput[];
+  }
+): Promise<{ saved: boolean; savedAt: string; itemCount: number }> {
+  return apiRequest<{ saved: boolean; savedAt: string; itemCount: number }>(
+    `/api/client-portal/${encodeURIComponent(token)}/blueprint/save-draft`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+// --- Voice-First & Multilingual APIs ---
+export function extractFreelancerVoiceQuestionsApi(
+  briefId: string,
+  payload: {
+    audioBase64?: string;
+    mimeType?: string;
+    durationSeconds?: number;
+    transcriptOverride?: string;
+    preferredLanguage?: 'en' | 'hi' | 'mr' | 'auto';
+    mode?: 'auto' | 'demo' | 'gemini';
+  }
+): Promise<FreelancerVoiceQuestionsResponse> {
+  return apiRequest<FreelancerVoiceQuestionsResponse>(`/api/briefs/${briefId}/voice/questions`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function approveFreelancerVoiceQuestionsApi(
+  briefId: string,
+  payload: {
+    voiceTranscript: string;
+    questions: Array<{
+      question: string;
+      whyItMatters: string;
+      affectedRequirement: string;
+      priority: 'high' | 'medium' | 'low';
+      suggestedChoices: string[];
+      voiceTranscript?: string;
+      sourceMode?: 'manual' | 'voice_approved';
+    }>;
+  }
+): Promise<ProjectBrief> {
+  return apiRequest<ProjectBrief>(`/api/briefs/${briefId}/voice/questions/approve`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function transcribeClientVoiceAnswerApi(
+  token: string,
+  payload: {
+    accessCode: string;
+    otpCode?: string;
+    questionId: string;
+    questionText?: string;
+    questionOptions?: string[];
+    audioBase64?: string;
+    mimeType?: string;
+    durationSeconds?: number;
+    transcriptOverride?: string;
+    englishTranslationOverride?: string;
+    preferredLanguage: SupportedLanguage;
+    mode?: 'auto' | 'demo' | 'gemini';
+  }
+): Promise<ClientVoiceAnswerResponse> {
+  return apiRequest<ClientVoiceAnswerResponse>(
+    `/api/client-portal/${encodeURIComponent(token)}/voice-answer`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function evaluateConversationalNextApi(
+  token: string,
+  payload: {
+    accessCode: string;
+    otpCode?: string;
+    currentQuestionId: string;
+    response: ClientQuestionResponse;
+    preferredLanguage: SupportedLanguage;
+    followUpCountForQuestion: number;
+    mode?: 'auto' | 'demo' | 'gemini';
+  }
+): Promise<ConversationalNextResponse> {
+  return apiRequest<ConversationalNextResponse>(
+    `/api/client-portal/${encodeURIComponent(token)}/conversational/next`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+// --- Persistent Client Memory APIs ---
+export function listClientsApi(): Promise<ClientProfileSummary[]> {
+  return apiRequest<ClientProfileSummary[]>('/api/clients');
+}
+
+export function createClientApi(payload: {
+  canonicalName: string;
+  email?: string | null;
+  companyName?: string | null;
+  notes?: string | null;
+}): Promise<ClientProfileSummary> {
+  return apiRequest<ClientProfileSummary>('/api/clients', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getBriefMemoryContextApi(briefId: string): Promise<BriefMemoryContextResponse> {
+  return apiRequest<BriefMemoryContextResponse>(`/api/briefs/${briefId}/memories`);
+}
+
+export function extractBriefMemoriesApi(briefId: string): Promise<{
+  extractedCount: number;
+  client: ClientProfileSummary;
+  returningSuggestions: BriefMemoryApplication[];
+}> {
+  return apiRequest(`/api/briefs/${briefId}/memories/extract`, {
+    method: 'POST',
+  });
+}
+
+export function createClientMemoryApi(
+  clientId: string,
+  payload: {
+    clientId: string;
+    sourceBriefId?: string | null;
+    memoryKey: string;
+    category: MemoryCategory;
+    title: string;
+    preferenceValue: string;
+    summary: string;
+    sourceEvidence: string;
+    status: MemoryStatus;
+  }
+): Promise<ClientMemoryItem> {
+  return apiRequest<ClientMemoryItem>(`/api/clients/${clientId}/memories`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMemoryApi(
+  memoryId: string,
+  payload: {
+    title?: string;
+    preferenceValue?: string;
+    summary?: string;
+    category?: MemoryCategory;
+    status?: MemoryStatus;
+    sourceEvidence?: string;
+  }
+): Promise<ClientMemoryItem> {
+  return apiRequest<ClientMemoryItem>(`/api/memories/${memoryId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteMemoryApi(memoryId: string): Promise<void> {
+  return apiRequest<void>(`/api/memories/${memoryId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function decideBriefMemoryApplicationApi(
+  briefId: string,
+  payload: {
+    applicationId?: string;
+    memoryId?: string;
+    decision: 'applied' | 'declined';
+    projectOverrideValue?: string | null;
+  }
+): Promise<BriefMemoryApplication> {
+  return apiRequest<BriefMemoryApplication>(`/api/briefs/${briefId}/memories/applications`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// --- Google Calendar + Google Meet Integration APIs ---
+export function getGoogleIntegrationStatusApi(): Promise<GoogleIntegrationStatus> {
+  return apiRequest<GoogleIntegrationStatus>('/api/integrations/google/status');
+}
+
+export function getGoogleAuthUrlApi(redirectAfter = '/app/meetings'): Promise<{ authUrl: string; state: string }> {
+  return apiRequest<{ authUrl: string; state: string }>(
+    `/api/integrations/google/auth-url?redirect_after=${encodeURIComponent(redirectAfter)}`
+  );
+}
+
+export function disconnectGoogleApi(): Promise<{ disconnected: boolean }> {
+  return apiRequest<{ disconnected: boolean }>('/api/integrations/google/disconnect', {
+    method: 'POST',
+  });
+}
+
+export function listBriefMeetingsApi(briefId: string): Promise<MeetingItem[]> {
+  return apiRequest<MeetingItem[]>(`/api/briefs/${briefId}/meetings`);
+}
+
+export function createBriefMeetingApi(
+  briefId: string,
+  payload: {
+    title: string;
+    agenda: string;
+    startTime: string;
+    durationMinutes: number;
+    timezone: string;
+    attendees: MeetingAttendee[];
+    linkedQuestionIds?: string[];
+    linkedScenarioIds?: string[];
+    linkedRequirementIds?: string[];
+  }
+): Promise<MeetingItem> {
+  return apiRequest<MeetingItem>(`/api/briefs/${briefId}/meetings`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function syncBriefMeetingApi(briefId: string, meetingId: string): Promise<MeetingItem> {
+  return apiRequest<MeetingItem>(`/api/briefs/${briefId}/meetings/${meetingId}/sync`, {
+    method: 'POST',
+  });
+}
+
+export function rescheduleBriefMeetingApi(
+  briefId: string,
+  meetingId: string,
+  payload: {
+    title?: string;
+    agenda?: string;
+    startTime: string;
+    durationMinutes: number;
+    timezone: string;
+    attendees?: MeetingAttendee[];
+  }
+): Promise<MeetingItem> {
+  return apiRequest<MeetingItem>(`/api/briefs/${briefId}/meetings/${meetingId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function cancelBriefMeetingApi(briefId: string, meetingId: string): Promise<MeetingItem> {
+  return apiRequest<MeetingItem>(`/api/briefs/${briefId}/meetings/${meetingId}/cancel`, {
+    method: 'POST',
+  });
+}
+
+// --- Phase 1 APIs: Feasibility, Ambiguity Cost Meter, Vague-Word Decoder ---
+
+export function getFeasibilityApi(briefId: string): Promise<FeasibilityAssessment> {
+  return apiRequest<FeasibilityAssessment>(`/api/briefs/${briefId}/feasibility`);
+}
+
+export function runFeasibilityApi(
+  briefId: string,
+  payload: {
+    hourlyRate?: number;
+    currencyCode?: string;
+    budgetOverride?: number;
+    deadlineDaysOverride?: number;
+    mode?: 'auto' | 'demo' | 'gemini';
+  }
+): Promise<FeasibilityAssessment> {
+  return apiRequest<FeasibilityAssessment>(`/api/briefs/${briefId}/feasibility`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function selectTradeOffApi(
+  briefId: string,
+  conflictId: string,
+  payload: { tradeoffId: string; resolveConflict?: boolean }
+): Promise<FeasibilityConflict> {
+  return apiRequest<FeasibilityConflict>(
+    `/api/briefs/${briefId}/feasibility/conflicts/${conflictId}/tradeoff`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function getAmbiguityApi(briefId: string): Promise<AmbiguityDashboard> {
+  return apiRequest<AmbiguityDashboard>(`/api/briefs/${briefId}/ambiguity`);
+}
+
+export function recalculateAmbiguityApi(
+  briefId: string,
+  payload: {
+    hourlyRate?: number;
+    currencyCode?: string;
+    triggerReason?: string;
+    mode?: 'auto' | 'demo' | 'gemini';
+  }
+): Promise<AmbiguityDashboard> {
+  return apiRequest<AmbiguityDashboard>(`/api/briefs/${briefId}/ambiguity/recalculate`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listVagueTermsApi(briefId: string): Promise<VagueTermItem[]> {
+  return apiRequest<VagueTermItem[]>(`/api/briefs/${briefId}/vague-terms`);
+}
+
+export function scanVagueTermsApi(
+  briefId: string,
+  mode: 'auto' | 'demo' | 'gemini' = 'auto'
+): Promise<VagueTermItem[]> {
+  return apiRequest<VagueTermItem[]>(`/api/briefs/${briefId}/vague-terms/scan`, {
+    method: 'POST',
+    body: JSON.stringify({ mode }),
+  });
+}
+
+export function resolveVagueTermApi(
+  briefId: string,
+  termId: string,
+  payload: {
+    selectedOptionId?: string;
+    customAnswer?: string;
+    requestFurtherClarification?: boolean;
+    approveClarification?: boolean;
+  }
+): Promise<VagueTermItem> {
+  return apiRequest<VagueTermItem>(`/api/briefs/${briefId}/vague-terms/${termId}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// --- Phase 2: GitHub Integration & Coverage APIs ---
+
+export function getGitHubStatusApi(): Promise<GitHubIntegrationStatus> {
+  return apiRequest<GitHubIntegrationStatus>('/api/integrations/github/status');
+}
+
+export function getGitHubAuthUrlApi(redirectAfter = '/app/github'): Promise<{ authUrl: string; state: string }> {
+  return apiRequest<{ authUrl: string; state: string }>(
+    `/api/integrations/github/auth-url?redirect_after=${encodeURIComponent(redirectAfter)}`
+  );
+}
+
+export function disconnectGitHubApi(): Promise<{ disconnected: boolean }> {
+  return apiRequest<{ disconnected: boolean }>('/api/integrations/github/disconnect', { method: 'POST' });
+}
+
+export function listGitHubReposApi(): Promise<GitHubRepoSummary[]> {
+  return apiRequest<GitHubRepoSummary[]>('/api/integrations/github/repos');
+}
+
+export function selectGitHubRepoApi(
+  briefId: string,
+  payload: { repoOwner: string; repoName: string; repoId?: string; defaultBranch?: string }
+): Promise<GitHubRepoMapping> {
+  return apiRequest<GitHubRepoMapping>(`/api/briefs/${briefId}/github/repository`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getGitHubCoverageApi(briefId: string): Promise<GitHubCoverageDashboard> {
+  return apiRequest<GitHubCoverageDashboard>(`/api/briefs/${briefId}/github/coverage`);
+}
+
+export function pushGitHubIssuesApi(briefId: string): Promise<GitHubCoverageDashboard> {
+  return apiRequest<GitHubCoverageDashboard>(`/api/briefs/${briefId}/github/push-issues`, { method: 'POST' });
+}
+
+export function syncGitHubActivityApi(briefId: string): Promise<GitHubCoverageDashboard> {
+  return apiRequest<GitHubCoverageDashboard>(`/api/briefs/${briefId}/github/sync`, { method: 'POST' });
+}
+
+// --- Phase 3: Verifiable Agreement, Acceptance Tests & Scope Creep Radar APIs ---
+
+export function listAgreementVersionsApi(briefId: string): Promise<ApprovedBriefVersion[]> {
+  return apiRequest<ApprovedBriefVersion[]>(`/api/briefs/${briefId}/agreements`);
+}
+
+export function createAgreementVersionApi(
+  briefId: string,
+  changeSummary = 'Snapshot created for sign-off'
+): Promise<ApprovedBriefVersion> {
+  return apiRequest<ApprovedBriefVersion>(`/api/briefs/${briefId}/agreements/versions`, {
+    method: 'POST',
+    body: JSON.stringify({ changeSummary }),
+  });
+}
+
+export function approveAgreementApi(
+  briefId: string,
+  versionId?: string
+): Promise<ApprovedBriefVersion> {
+  return apiRequest<ApprovedBriefVersion>(`/api/briefs/${briefId}/agreements/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ versionId }),
+  });
+}
+
+export function verifyAgreementHashApi(
+  briefId: string,
+  versionId: string
+): Promise<AgreementVerifyResult> {
+  return apiRequest<AgreementVerifyResult>(
+    `/api/briefs/${briefId}/agreements/${versionId}/verify`
+  );
+}
+
+export function listAcceptanceTestsApi(briefId: string): Promise<AcceptanceTestItem[]> {
+  return apiRequest<AcceptanceTestItem[]>(`/api/briefs/${briefId}/acceptance-tests`);
+}
+
+export function generateAcceptanceTestsApi(
+  briefId: string,
+  mode: 'auto' | 'demo' | 'gemini' = 'auto'
+): Promise<AcceptanceTestItem[]> {
+  return apiRequest<AcceptanceTestItem[]>(
+    `/api/briefs/${briefId}/acceptance-tests/generate?mode=${mode}`,
+    { method: 'POST' }
+  );
+}
+
+export function toggleAcceptanceTestHumanVerifiedApi(
+  briefId: string,
+  testId: string
+): Promise<AcceptanceTestItem> {
+  return apiRequest<AcceptanceTestItem>(
+    `/api/briefs/${briefId}/acceptance-tests/${testId}/verify-human`,
+    { method: 'POST' }
+  );
+}
+
+export function listChangeRequestsApi(briefId: string): Promise<ChangeRequestItem[]> {
+  return apiRequest<ChangeRequestItem[]>(`/api/briefs/${briefId}/scope-creep`);
+}
+
+export function analyzeScopeCreepApi(
+  briefId: string,
+  payload: { title: string; requestText: string; hourlyRate?: number; currencyCode?: string; mode?: 'auto' | 'demo' | 'gemini' }
+): Promise<ChangeRequestItem> {
+  return apiRequest<ChangeRequestItem>(`/api/briefs/${briefId}/scope-creep/analyze`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function decideChangeRequestApi(
+  briefId: string,
+  changeId: string,
+  payload: { decision: 'approved' | 'rejected'; actorRole?: 'freelancer' | 'client' }
+): Promise<ChangeRequestItem> {
+  return apiRequest<ChangeRequestItem>(`/api/briefs/${briefId}/scope-creep/${changeId}/decide`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// --- Phase 4: Meeting Copilot & Jira Integration APIs ---
+
+export function getMeetingCopilotApi(
+  briefId: string,
+  meetingId: string
+): Promise<MeetingTranscriptItem | null> {
+  return apiRequest<MeetingTranscriptItem | null>(
+    `/api/briefs/${briefId}/meetings/${meetingId}/copilot`
+  );
+}
+
+export function analyzeMeetingCopilotApi(
+  briefId: string,
+  meetingId: string,
+  payload: {
+    consentObtained: boolean;
+    consentNote?: string;
+    sourceType: 'uploaded_transcript' | 'imported_transcript' | 'whisper_audio' | 'gemini_audio';
+    transcriptText?: string;
+    audioBase64?: string;
+    mimeType?: string;
+    mode?: 'auto' | 'demo' | 'gemini';
+  }
+): Promise<MeetingTranscriptItem> {
+  return apiRequest<MeetingTranscriptItem>(
+    `/api/briefs/${briefId}/meetings/${meetingId}/copilot/analyze`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function reviewMeetingSuggestionApi(
+  briefId: string,
+  meetingId: string,
+  suggestionId: string,
+  payload: { action: 'approve' | 'reject' | 'edit_and_approve'; editedDetail?: string }
+): Promise<MeetingSuggestionItem> {
+  return apiRequest<MeetingSuggestionItem>(
+    `/api/briefs/${briefId}/meetings/${meetingId}/copilot/suggestions/${suggestionId}/review`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function getJiraStatusApi(): Promise<JiraIntegrationStatus> {
+  return apiRequest<JiraIntegrationStatus>('/api/integrations/jira/status');
+}
+
+export function connectJiraApiTokenApi(payload: {
+  siteUrl: string;
+  accountEmail: string;
+  apiToken: string;
+}): Promise<JiraIntegrationStatus> {
+  return apiRequest<JiraIntegrationStatus>('/api/integrations/jira/connect-token', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getJiraAuthUrlApi(redirectAfter = '/app/jira'): Promise<{ authUrl: string; state: string }> {
+  return apiRequest<{ authUrl: string; state: string }>(
+    `/api/integrations/jira/auth-url?redirect_after=${encodeURIComponent(redirectAfter)}`
+  );
+}
+
+export function disconnectJiraApi(): Promise<{ disconnected: boolean }> {
+  return apiRequest<{ disconnected: boolean }>('/api/integrations/jira/disconnect', { method: 'POST' });
+}
+
+export function listJiraProjectsApi(): Promise<JiraProjectSummary[]> {
+  return apiRequest<JiraProjectSummary[]>('/api/integrations/jira/projects');
+}
+
+export function selectJiraProjectApi(
+  briefId: string,
+  payload: { cloudId: string; projectId: string; projectKey: string; projectName: string }
+): Promise<JiraProjectMapping> {
+  return apiRequest<JiraProjectMapping>(`/api/briefs/${briefId}/jira/project`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getJiraDashboardApi(briefId: string): Promise<JiraDashboard> {
+  return apiRequest<JiraDashboard>(`/api/briefs/${briefId}/jira`);
+}
+
+export function pushJiraBacklogApi(briefId: string): Promise<JiraDashboard> {
+  return apiRequest<JiraDashboard>(`/api/briefs/${briefId}/jira/push-backlog`, { method: 'POST' });
 }

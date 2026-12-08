@@ -19,8 +19,16 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ImpactBadge, VerificationBadge } from '../components/ui/StatusBadge';
+import { HelpTip } from '../components/ui/HelpTip';
 import { useBriefStore } from '../hooks/briefContext';
 import type { ImpactLevel, ProjectBrief, RequirementItem, ScopeBucket } from '../types/brief';
+
+const SCOPE_BUCKET_LABELS: Record<ScopeBucket, string> = {
+  must_have: 'Essential',
+  should_have: 'Important',
+  could_have: 'Nice to Have',
+  needs_clarification: 'Needs Discussion',
+};
 
 type FilterTab = 'all' | 'confirmed' | 'unclear' | 'missing' | 'risks';
 
@@ -131,14 +139,14 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <Badge tone={activeBrief.analysisMode === 'gemini' ? 'success' : 'neutral'} dot>
-              {activeBrief.analysisMode === 'gemini' ? 'Gemini AI Extracted' : 'Demo Extraction'}
+            <Badge tone="neutral" dot>
+              Project Insights
             </Badge>
-            <span className="text-[12.5px] text-[#6D6C6B]">{activeBrief.clientName}</span>
+            <span className="text-[12.5px] text-[#66708f]">{activeBrief.clientName}</span>
           </div>
-          <h1 className="text-[26px] font-semibold text-[#0C0A08]">{activeBrief.name}</h1>
-          <p className="text-[14px] text-[#6D6C6B] mt-1">
-            Review extracted requirements, inspect contradictions, and verify supporting source evidence.
+          <h1 className="text-[26px] font-semibold text-[#171b3c]">{activeBrief.name}</h1>
+          <p className="text-[14px] text-[#66708f] mt-1">
+            See confirmed requirements, missing information, unclear details, and conflicting statements before starting work.
           </p>
         </div>
 
@@ -146,23 +154,30 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<SearchCheck className="h-4 w-4" />}
+            leftIcon={<SearchCheck className="h-4 w-4 text-[#7769d8]" />}
             onClick={() => navigate('/app/evidence')}
           >
-            Evidence Ledger
+            Requirement Sources
           </Button>
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<HelpCircle className="h-4 w-4" />}
+            leftIcon={<HelpCircle className="h-4 w-4 text-[#7769d8]" />}
             onClick={() => navigate('/app/questions')}
           >
-            Client Questions ({activeBrief.questions.length})
+            Questions for Client ({activeBrief.questions.length})
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate('/app/expectation-match')}
+          >
+            Design Alignment
           </Button>
           <Button
             variant="primary"
             size="sm"
-            leftIcon={<Send className="h-4 w-4 text-[#E4F222]" />}
+            leftIcon={<Send className="h-4 w-4 text-[#b5aeff]" />}
             onClick={() => setShowPortalModal(true)}
           >
             Invite Client to Clarify Requirements
@@ -181,61 +196,67 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Readiness Score</div>
-          <div className="text-[22px] font-semibold text-[#0C0A08] tabular-nums mt-1">
+          <div className="text-[11.5px] font-medium text-[#66708f] inline-flex items-center gap-1">
+            Project Readiness
+            <HelpTip
+              term="Project Readiness"
+              explanation="Shows how much of your project is supported by clear client messages and answered questions."
+            />
+          </div>
+          <div className="text-[22px] font-semibold text-[#171b3c] tabular-nums mt-1">
             {scores.readinessScore}/100
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Confirmed</div>
+          <div className="text-[11.5px] font-medium text-[#66708f]">Confirmed</div>
           <div className="text-[22px] font-semibold text-[#18A957] tabular-nums mt-1">
             {scores.confirmedCount}
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Unclear</div>
+          <div className="text-[11.5px] font-medium text-[#66708f]">Unclear</div>
           <div className="text-[22px] font-semibold text-[#E6A23C] tabular-nums mt-1">
             {scores.unclearCount}
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Missing</div>
+          <div className="text-[11.5px] font-medium text-[#66708f]">Missing</div>
           <div className="text-[22px] font-semibold text-[#D9534F] tabular-nums mt-1">
             {scores.missingCount}
           </div>
         </Card>
         <Card padding="sm" className="col-span-2 sm:col-span-1">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Contradictions & Risks</div>
-          <div className="text-[22px] font-semibold text-[#0C0A08] tabular-nums mt-1">
+          <div className="text-[11.5px] font-medium text-[#66708f]">Contradictions & Risks</div>
+          <div className="text-[22px] font-semibold text-[#171b3c] tabular-nums mt-1">
             {scores.unresolvedRisksCount}
-            <span className="text-[12px] font-normal text-[#6D6C6B] ml-1">open</span>
+            <span className="text-[12px] font-normal text-[#66708f] ml-1">open</span>
           </div>
         </Card>
       </div>
 
       {/* Collapsible Original Client Request */}
-      <Card padding="md" className="bg-[#FAF9F7]">
+      <Card padding="md">
         <button
           type="button"
           onClick={() => setShowRawText((v) => !v)}
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
         >
           <div>
-            <span className="text-[13.5px] font-semibold text-[#0C0A08]">
+            <span className="text-[13.5px] font-semibold text-[#171b3c]">
               Original Unstructured Client Request
             </span>
-            <span className="ml-2 text-[12px] text-[#6D6C6B]">
+            <span className="ml-2 text-[12px] text-[#66708f]">
               ({activeBrief.rawClientRequest.length} characters)
             </span>
           </div>
           {showRawText ? (
-            <ChevronUp className="h-4 w-4 text-[#6D6C6B]" />
+            <ChevronUp className="h-4 w-4 text-[#66708f]" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-[#6D6C6B]" />
+            <ChevronDown className="h-4 w-4 text-[#66708f]" />
           )}
         </button>
         {showRawText && (
-          <p className="mt-3 pt-3 border-t border-[#E5E2DF] text-[13.5px] text-[#3F3E3C] leading-relaxed whitespace-pre-wrap font-mono">
+          <p className="mt-3 pt-3 border-t border-[#e6e9f7] text-[13.5px] text-[#414b70] leading-relaxed whitespace-pre-wrap font-mono">
             {activeBrief.rawClientRequest}
           </p>
         )}
@@ -243,8 +264,8 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
       {/* Add Requirement Drawer */}
       {showAddForm && (
-        <Card padding="lg" className="border-[#1A1919]">
-          <h2 className="text-[16px] font-semibold text-[#0C0A08] mb-3">Add Requirement Manually</h2>
+        <Card padding="lg" className="!border-[#7769d8]/45">
+          <h2 className="text-[16px] font-semibold text-[#171b3c] mb-3">Add Requirement Manually</h2>
           <form onSubmit={handleAddSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input
@@ -252,38 +273,38 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Requirement title"
-                className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 required
               />
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as RequirementItem['category'])}
-                className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               >
-                <option value="confirmed">Confirmed (Requires Evidence)</option>
-                <option value="unclear">Unclear</option>
-                <option value="missing">Missing Prerequisite</option>
-              </select>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newImpact}
-                  onChange={(e) => setNewImpact(e.target.value as ImpactLevel)}
-                  className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
-                >
-                  <option value="high">High Impact</option>
-                  <option value="medium">Medium Impact</option>
-                  <option value="low">Low Impact</option>
+                  <option value="confirmed">Confirmed (Supported by Client Message)</option>
+                  <option value="unclear">Unclear</option>
+                  <option value="missing">Missing Information</option>
                 </select>
-                <select
-                  value={newBucket}
-                  onChange={(e) => setNewBucket(e.target.value as ScopeBucket)}
-                  className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
-                >
-                  <option value="must_have">Must Have</option>
-                  <option value="should_have">Should Have</option>
-                  <option value="could_have">Could Have</option>
-                  <option value="needs_clarification">Needs Clarification</option>
-                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newImpact}
+                    onChange={(e) => setNewImpact(e.target.value as ImpactLevel)}
+                    className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                  >
+                    <option value="high">High Impact</option>
+                    <option value="medium">Medium Impact</option>
+                    <option value="low">Low Impact</option>
+                  </select>
+                  <select
+                    value={newBucket}
+                    onChange={(e) => setNewBucket(e.target.value as ScopeBucket)}
+                    className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                  >
+                    <option value="must_have">Essential</option>
+                    <option value="should_have">Important</option>
+                    <option value="could_have">Nice to Have</option>
+                    <option value="needs_clarification">Needs Discussion</option>
+                  </select>
               </div>
             </div>
             <textarea
@@ -291,7 +312,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               value={newExplanation}
               onChange={(e) => setNewExplanation(e.target.value)}
               placeholder="Detailed explanation of what needs to be built or clarified..."
-              className="w-full p-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+              className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               required
             />
             <input
@@ -299,7 +320,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               value={newEvidence}
               onChange={(e) => setNewEvidence(e.target.value)}
               placeholder="Exact supporting quote from client text (required if Confirmed)"
-              className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+              className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
             />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddForm(false)}>
@@ -328,10 +349,10 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+            className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer ${
               tab === item.id
-                ? 'bg-[#1A1919] text-white'
-                : 'bg-white border border-[#D2CECB] text-[#4B4947] hover:bg-[#EEECE8]'
+                ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
+                : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c] shadow-[0_2px_10px_rgba(76,91,150,0.05)]'
             }`}
           >
             {item.label}
@@ -343,17 +364,17 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {(tab === 'all' || tab === 'risks') && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-semibold text-[#0C0A08] flex items-center gap-2">
+            <h2 className="text-[17px] font-semibold text-[#171b3c] flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-[#D9534F]" />
               Contradiction Detective & Scope Risks
             </h2>
-            <span className="text-[12px] text-[#6D6C6B]">
+            <span className="text-[12px] text-[#66708f]">
               Detects conflicting clauses inside the client request
             </span>
           </div>
 
           {activeBrief.risks.length === 0 ? (
-            <Card padding="md" className="bg-[#EAF7F0] border-[#BCE6CE]">
+            <Card padding="md" className="!bg-[#EAF7F0]/90 !border-[#BCE6CE]">
               <div className="flex items-center gap-2.5 text-[13.5px] font-medium text-[#117A40]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 No contradictions or scope conflicts detected in this client request.
@@ -365,7 +386,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 <Card
                   key={risk.id}
                   padding="md"
-                  className={risk.resolved ? 'opacity-75 bg-[#FAF9F7]' : 'border-[#F2C6C4]'}
+                  className={risk.resolved ? 'opacity-75' : '!border-[#F2C6C4]'}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -389,25 +410,25 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                     </Button>
                   </div>
 
-                  <h3 className="text-[15px] font-semibold text-[#0C0A08] mt-2.5">{risk.title}</h3>
-                  <p className="text-[13px] text-[#4B4947] mt-1 leading-relaxed">{risk.description}</p>
+                  <h3 className="text-[15px] font-semibold text-[#171b3c] mt-2.5">{risk.title}</h3>
+                  <p className="text-[13px] text-[#414b70] mt-1 leading-relaxed">{risk.description}</p>
 
                   {(risk.sourceEvidenceA || risk.sourceEvidenceB) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#EEECE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#e6e9f7]">
                       {risk.sourceEvidenceA && (
-                        <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-2.5">
+                        <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-2.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#A83834] mb-1">
                             Statement A
                           </div>
-                          <p className="text-[12px] text-[#0C0A08] italic">"{risk.sourceEvidenceA}"</p>
+                          <p className="text-[12px] text-[#171b3c] italic">"{risk.sourceEvidenceA}"</p>
                         </div>
                       )}
                       {risk.sourceEvidenceB && (
-                        <div className="rounded-lg bg-[#FDF5E8] border border-[#F4D9AC] p-2.5">
+                        <div className="rounded-xl bg-[#FDF5E8] border border-[#F4D9AC] p-2.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#9E6814] mb-1">
                             Statement B (Conflict)
                           </div>
-                          <p className="text-[12px] text-[#0C0A08] italic">"{risk.sourceEvidenceB}"</p>
+                          <p className="text-[12px] text-[#171b3c] italic">"{risk.sourceEvidenceB}"</p>
                         </div>
                       )}
                     </div>
@@ -422,7 +443,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* Requirements List */}
       {tab !== 'risks' && (
         <section className="space-y-3">
-          <h2 className="text-[17px] font-semibold text-[#0C0A08]">
+          <h2 className="text-[17px] font-semibold text-[#171b3c]">
             Extracted Requirements ({filteredReqs.length})
           </h2>
 
@@ -447,7 +468,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             onChange={(e) =>
                               setEditDraft((prev) => ({ ...prev, title: e.target.value }))
                             }
-                            className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] font-medium"
+                            className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px] font-medium text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                           />
                           <select
                             value={editDraft.category ?? req.category}
@@ -457,7 +478,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                 category: e.target.value as RequirementItem['category'],
                               }))
                             }
-                            className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                            className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                           >
                             <option value="confirmed">Confirmed</option>
                             <option value="unclear">Unclear</option>
@@ -472,7 +493,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                   impactLevel: e.target.value as ImpactLevel,
                                 }))
                               }
-                              className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                              className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                             >
                               <option value="high">High</option>
                               <option value="medium">Medium</option>
@@ -486,12 +507,12 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                   scopeBucket: e.target.value as ScopeBucket,
                                 }))
                               }
-                              className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                              className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                             >
-                              <option value="must_have">Must Have</option>
-                              <option value="should_have">Should Have</option>
-                              <option value="could_have">Could Have</option>
-                              <option value="needs_clarification">Needs Clarification</option>
+                              <option value="must_have">Essential</option>
+                              <option value="should_have">Important</option>
+                              <option value="could_have">Nice to Have</option>
+                              <option value="needs_clarification">Needs Discussion</option>
                             </select>
                           </div>
                         </div>
@@ -502,12 +523,12 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                           onChange={(e) =>
                             setEditDraft((prev) => ({ ...prev, explanation: e.target.value }))
                           }
-                          className="w-full p-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                          className="w-full p-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                         />
 
                         <div>
-                          <label className="block text-[11.5px] font-semibold text-[#6D6C6B] mb-1">
-                            Supporting Source Evidence Quote (Required for Confirmed)
+                          <label className="block text-[11.5px] font-semibold text-[#66708f] mb-1">
+                            Original Client Message Quote (Required to Mark Confirmed)
                           </label>
                           <input
                             type="text"
@@ -516,7 +537,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                               setEditDraft((prev) => ({ ...prev, sourceEvidence: e.target.value }))
                             }
                             placeholder="Exact phrase from client request..."
-                            className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                            className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                           />
                         </div>
 
@@ -547,25 +568,25 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             </Badge>
                             <VerificationBadge status={req.verificationStatus} />
                             <ImpactBadge level={req.impactLevel} />
-                            <Badge tone="neutral">{req.scopeBucket.replace('_', ' ')}</Badge>
+                            <Badge tone="neutral">{SCOPE_BUCKET_LABELS[req.scopeBucket]}</Badge>
                             {req.evidenceSource === 'client_questionnaire' && (
                               <Badge tone="lime">Client Questionnaire</Badge>
                             )}
                           </div>
 
-                          <h3 className="text-[15.5px] font-semibold text-[#0C0A08]">{req.title}</h3>
-                          <p className="text-[13.5px] text-[#4B4947] leading-relaxed">
+                          <h3 className="text-[15.5px] font-semibold text-[#171b3c]">{req.title}</h3>
+                          <p className="text-[13.5px] text-[#414b70] leading-relaxed">
                             {req.explanation}
                           </p>
 
                           {req.sourceEvidence ? (
-                            <div className="rounded-lg bg-[#F4F2F0] border-l-4 border-[#18A957] px-3 py-2 text-[12.5px] text-[#3F3E3C]">
-                              <span className="font-semibold text-[#0C0A08]">Source Evidence: </span>
+                            <div className="rounded-xl bg-[#f4f6ff]/85 border-l-4 border-[#18A957] px-3 py-2 text-[12.5px] text-[#414b70]">
+                              <span className="font-semibold text-[#171b3c]">Original Client Message: </span>
                               "{req.sourceEvidence}"
                             </div>
                           ) : (
-                            <div className="rounded-lg bg-[#FBEEED] border-l-4 border-[#D9534F] px-3 py-2 text-[12.5px] text-[#A83834]">
-                              No supporting quote in original request — cannot be treated as confirmed.
+                            <div className="rounded-xl bg-[#FBEEED] border-l-4 border-[#D9534F] px-3 py-2 text-[12.5px] text-[#A83834]">
+                              No matching quote found in client messages yet — needs client confirmation.
                             </div>
                           )}
                         </div>
@@ -582,7 +603,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                           <button
                             type="button"
                             onClick={() => void deleteRequirement(activeBrief.id, req.id)}
-                            className="p-2 rounded-md text-[#6D6C6B] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
+                            className="p-2 rounded-lg text-[#66708f] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
                             title="Delete requirement"
                           >
                             <Trash2 className="h-4 w-4" />

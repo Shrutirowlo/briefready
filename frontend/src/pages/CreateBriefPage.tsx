@@ -77,6 +77,7 @@ export function CreateBriefPage() {
 
   const [name, setName] = useState('');
   const [clientName, setClientName] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
   const [projectContext, setProjectContext] = useState('');
   const [targetDeadline, setTargetDeadline] = useState('');
   const [budgetRange, setBudgetRange] = useState('');
@@ -116,6 +117,7 @@ export function CreateBriefPage() {
       await createAndAnalyzeBrief({
         name,
         clientName,
+        clientEmail: clientEmail.trim() || undefined,
         rawClientRequest,
         projectContext,
         targetDeadline,
@@ -133,23 +135,23 @@ export function CreateBriefPage() {
       {/* Focused Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-semibold text-[#0C0A08] tracking-tight">
-            Create New Brief
+          <h1 className="text-[24px] font-semibold text-[#171b3c] tracking-tight">
+            New Project
           </h1>
-          <p className="text-[13.5px] text-[#6D6C6B] mt-0.5">
-            Paste an unstructured client request to extract evidence-backed requirements and surface missing decisions.
+          <p className="text-[13.5px] text-[#66708f] mt-0.5">
+            Paste client emails, chat threads, or meeting notes to organize requirements supported by client messages and spot missing decisions.
           </p>
         </div>
 
         {/* Compact Sample Presets */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[12px] text-[#6D6C6B] mr-1">Samples:</span>
+          <span className="text-[12px] text-[#66708f] mr-1">Samples:</span>
           {SAMPLE_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => applyPreset(preset)}
-              className="px-2.5 py-1 rounded-md bg-white border border-[#D2CECB] hover:border-[#1A1919] text-[12px] font-medium text-[#0C0A08] transition-colors cursor-pointer"
+              className="br-glass-btn px-2.5 py-1 rounded-lg bg-white/70 border border-white/95 hover:border-[#b7b0f0] hover:bg-white text-[12px] font-medium text-[#171b3c] shadow-[0_2px_8px_rgba(76,91,150,0.06)] cursor-pointer"
             >
               {preset.label}
             </button>
@@ -161,7 +163,7 @@ export function CreateBriefPage() {
       <Card padding="lg">
         <form onSubmit={handleSubmit} className="space-y-5">
           {errorMsg && (
-            <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3.5 flex items-start gap-2.5 text-[13px] text-[#A83834]">
+            <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3.5 flex items-start gap-2.5 text-[13px] text-[#A83834]">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <div className="flex-1">{errorMsg}</div>
               {mode === 'gemini' && (
@@ -170,11 +172,11 @@ export function CreateBriefPage() {
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    setMode('demo');
+                    setMode('auto');
                     setErrorMsg(null);
                   }}
                 >
-                  Use Demo Mode
+                  Switch to Automatic Mode
                 </Button>
               )}
             </div>
@@ -185,7 +187,7 @@ export function CreateBriefPage() {
             <div>
               <label
                 htmlFor="brief-name"
-                className="block text-[12.5px] font-medium text-[#0C0A08] mb-1.5"
+                className="block text-[12.5px] font-medium text-[#171b3c] mb-1.5"
               >
                 Project Name <span className="text-[#D9534F]">*</span>
               </label>
@@ -195,7 +197,7 @@ export function CreateBriefPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g., Veloce B2B Ordering Portal"
-                className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                className="w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 required
               />
             </div>
@@ -203,7 +205,7 @@ export function CreateBriefPage() {
             <div>
               <label
                 htmlFor="client-name"
-                className="block text-[12.5px] font-medium text-[#0C0A08] mb-1.5"
+                className="block text-[12.5px] font-medium text-[#171b3c] mb-1.5"
               >
                 Client Name <span className="text-[#D9534F]">*</span>
               </label>
@@ -213,8 +215,25 @@ export function CreateBriefPage() {
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 placeholder="e.g., Veloce Roasters"
-                className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                className="w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 required
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="client-email"
+                className="block text-[12.5px] font-medium text-[#171b3c] mb-1.5"
+              >
+                Client Email <span className="text-[11.5px] text-[#66708f] font-normal">(optional — recognizes returning clients &amp; saved preferences)</span>
+              </label>
+              <input
+                id="client-email"
+                type="email"
+                value={clientEmail}
+                onChange={(e) => setClientEmail(e.target.value)}
+                placeholder="e.g., founder@veloce.co"
+                className="w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               />
             </div>
           </div>
@@ -223,7 +242,7 @@ export function CreateBriefPage() {
             <div>
               <label
                 htmlFor="target-deadline"
-                className="block text-[12.5px] font-medium text-[#0C0A08] mb-1.5"
+                className="block text-[12.5px] font-medium text-[#171b3c] mb-1.5"
               >
                 Deadline
               </label>
@@ -233,14 +252,14 @@ export function CreateBriefPage() {
                 value={targetDeadline}
                 onChange={(e) => setTargetDeadline(e.target.value)}
                 placeholder="e.g., 2027-02-15"
-                className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                className="w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="budget-range"
-                className="block text-[12.5px] font-medium text-[#0C0A08] mb-1.5"
+                className="block text-[12.5px] font-medium text-[#171b3c] mb-1.5"
               >
                 Budget
               </label>
@@ -250,14 +269,14 @@ export function CreateBriefPage() {
                 value={budgetRange}
                 onChange={(e) => setBudgetRange(e.target.value)}
                 placeholder="e.g., $18,000 - $24,000"
-                className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                className="w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="project-context"
-                className="block text-[12.5px] font-medium text-[#0C0A08] mb-1.5"
+                className="block text-[12.5px] font-medium text-[#171b3c] mb-1.5"
               >
                 Short Context
               </label>
@@ -267,7 +286,7 @@ export function CreateBriefPage() {
                 value={projectContext}
                 onChange={(e) => setProjectContext(e.target.value)}
                 placeholder="e.g., Replacing spreadsheet orders"
-                className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                className="w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               />
             </div>
           </div>
@@ -277,11 +296,11 @@ export function CreateBriefPage() {
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="raw-request"
-                className="block text-[13px] font-semibold text-[#0C0A08]"
+                className="block text-[13px] font-semibold text-[#171b3c]"
               >
                 Original Client Request <span className="text-[#D9534F]">*</span>
               </label>
-              <span className="text-[11.5px] text-[#6D6C6B] tabular-nums">
+              <span className="text-[11.5px] text-[#66708f] tabular-nums">
                 {rawClientRequest.length} characters
               </span>
             </div>
@@ -290,18 +309,18 @@ export function CreateBriefPage() {
               rows={11}
               value={rawClientRequest}
               onChange={(e) => setRawClientRequest(e.target.value)}
-              placeholder="Paste raw WhatsApp threads, client emails, or meeting notes here..."
-              className="w-full p-4 rounded-xl bg-[#F4F2F0] border border-[#D2CECB] text-[14px] text-[#0C0A08] leading-relaxed focus:outline-none focus:bg-white focus:border-[#1A1919]"
+              placeholder="Paste client emails, WhatsApp messages, or call notes here. Example: 'We need a booking website where clients pay a deposit online, get email reminders, and staff can approve dates...'"
+              className="w-full p-4 rounded-2xl bg-white/75 border border-[#d6dbf3] text-[14px] text-[#171b3c] leading-relaxed focus:outline-none focus:bg-white focus:border-[#7769d8]"
               required
             />
           </div>
 
           {/* Collapsible Advanced Settings */}
-          <div className="border-t border-[#EEECE8] pt-3">
+          <div className="border-t border-[#e6e9f7] pt-3">
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#6D6C6B] hover:text-[#0C0A08] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#66708f] hover:text-[#171b3c] cursor-pointer"
             >
               {showAdvanced ? (
                 <ChevronUp className="h-3.5 w-3.5" />
@@ -312,26 +331,28 @@ export function CreateBriefPage() {
             </button>
 
             {showAdvanced && (
-              <div className="mt-3 p-4 rounded-lg bg-[#FAF9F7] border border-[#EEECE8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="mt-3 p-4 rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-[12.5px] font-semibold text-[#0C0A08]">
-                    AI Extraction Engine
+                  <div className="text-[12.5px] font-semibold text-[#171b3c]">
+                    Analysis Mode
                   </div>
-                  <div className="text-[12px] text-[#6D6C6B]">
-                    Auto uses Google Gemini when configured and falls back cleanly to Demo Mode if unavailable.
+                  <div className="text-[12px] text-[#66708f]">
+                    Automatic chooses the best available organizer for your workspace.
                   </div>
                 </div>
                 <select
                   id="analysis-mode"
                   value={mode}
                   onChange={(e) => setMode(e.target.value as 'auto' | 'demo' | 'gemini')}
-                  className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] font-medium text-[#0C0A08]"
+                  className="h-9 px-3 rounded-xl bg-white border border-[#d6dbf3] text-[13px] font-medium text-[#171b3c] focus:outline-none focus:border-[#7769d8]"
                 >
                   <option value="auto">
-                    Auto ({backendHealth.geminiConfigured ? 'Gemini Live' : 'Demo Mode'})
+                    Automatic (Recommended)
                   </option>
-                  <option value="gemini">Force Gemini AI</option>
-                  <option value="demo">Demo Mode (Deterministic)</option>
+                  {backendHealth.geminiConfigured && (
+                    <option value="gemini">Enhanced Smart Analysis</option>
+                  )}
+                  <option value="demo">Standard Offline Analysis</option>
                 </select>
               </div>
             )}
@@ -339,10 +360,10 @@ export function CreateBriefPage() {
 
           {/* Footer Submit & Subtle Anti-Hallucination Note */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-            <div className="flex items-start gap-2 text-[12px] text-[#6D6C6B] max-w-md">
+            <div className="flex items-start gap-2 text-[12px] text-[#66708f] max-w-md">
               <ShieldCheck className="h-4 w-4 text-[#18A957] shrink-0 mt-0.5" />
               <span>
-                Confirmed requirements must quote exact text from the client request. Unverified claims are flagged Unclear, and missing items become client questions.
+                Every confirmed item stays linked to the original client message. Unclear items and missing details turn into questions for your client.
               </span>
             </div>
 

@@ -37,6 +37,11 @@ portal_read_limiter = SlidingWindowRateLimiter(max_requests=40, window_seconds=6
 portal_auth_limiter = SlidingWindowRateLimiter(max_requests=15, window_seconds=60)
 portal_submit_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
 auth_limiter = SlidingWindowRateLimiter(max_requests=25, window_seconds=60)
+password_reset_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
+ai_analysis_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
+memory_mutation_limiter = SlidingWindowRateLimiter(max_requests=40, window_seconds=60)
+google_oauth_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
+meeting_mutation_limiter = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
 
 
 def get_client_ip(request: Request) -> str:

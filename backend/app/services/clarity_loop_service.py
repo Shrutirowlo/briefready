@@ -21,7 +21,7 @@ from ..schemas import (
     ClarityStatus,
     RequirementClarificationSchema,
 )
-from .evidence_service import find_quote_span
+from .evidence_service import detect_fabricated_specifics, find_quote_span
 from .extraction_service import build_final_brief
 from .gemini_service import GeminiService
 from .mapper import brief_record_to_schema
@@ -499,6 +499,7 @@ class ClarityLoopService:
         q_by_id = {q.id: q for q in invitation.questions}
         raw_responses = responses_override if responses_override is not None else invitation.responses
         resp_by_qid: dict[str, tuple[list[str], Optional[str], Optional[str], str]] = {}
+        voice_meta_by_qid: dict[str, dict[str, Optional[str]]] = {}
         all_answer_strings: list[str] = []
 
         for r in raw_responses:
@@ -509,9 +510,26 @@ class ClarityLoopService:
                 or []
             )
             other_txt = getattr(r, "other_text", None)
-            txt_ans = getattr(r, "text_answer", None)
+            eng_trans = getattr(r, "english_translation", None)
+            orig_trans = getattr(r, "original_transcript", None)
+            t_conf = getattr(r, "transcript_confidence", None)
+            det_lang = getattr(r, "detected_language", None)
+            txt_ans = (
+                eng_trans.strip()
+                if eng_trans and eng_trans.strip()
+                else getattr(r, "text_answer", None)
+            )
             formatted = _format_answer_text(sel, other_txt, txt_ans)
+            if orig_trans and orig_trans.strip() and orig_trans.strip() != (txt_ans or "").strip():
+                formatted = f"{formatted} [Original {det_lang or 'voice'}: {orig_trans.strip()}]".strip()
             resp_by_qid[qid] = (sel, other_txt, txt_ans, formatted)
+            if t_conf or orig_trans or eng_trans:
+                voice_meta_by_qid[qid] = {
+                    "transcript_confidence": t_conf,
+                    "detected_language": det_lang,
+                    "original_transcript": orig_trans,
+                    "english_translation": eng_trans,
+                }
             if formatted:
                 all_answer_strings.append(formatted)
 
@@ -579,6 +597,12 @@ class ClarityLoopService:
                     budget_preference=budget_preference or invitation.budget_preference,
                     now_iso=now_iso,
                 )
+                self._enforce_unclear_voice_guard(
+                    clarifications=clarifications,
+                    q_for_req=q_for_req,
+                    voice_meta_by_qid=voice_meta_by_qid,
+                    now_iso=now_iso,
+                )
                 return list(brief_record.clarifications)
             except (GeminiUnavailableError, GeminiAPIError) as exc:
                 # Technical constraint: if AI evaluation fails, retain previous status and flag for manual review!
@@ -622,7 +646,50 @@ class ClarityLoopService:
             budget_preference=budget_preference or invitation.budget_preference,
             now_iso=now_iso,
         )
+        self._enforce_unclear_voice_guard(
+            clarifications=clarifications,
+            q_for_req=q_for_req,
+            voice_meta_by_qid=voice_meta_by_qid,
+            now_iso=now_iso,
+        )
         return list(brief_record.clarifications)
+
+    def _enforce_unclear_voice_guard(
+        self,
+        *,
+        clarifications: list[RequirementClarificationRecord],
+        q_for_req: dict[str, list],
+        voice_meta_by_qid: dict[str, dict[str, Optional[str]]],
+        now_iso: str,
+    ) -> None:
+        """Unclear voice transcriptions must never automatically confirm or clarify a requirement."""
+        if not voice_meta_by_qid:
+            return
+        for rec in clarifications:
+            if rec.freelancer_review_status == "manually_resolved":
+                continue
+            linked_qs = q_for_req.get(rec.requirement_id, [])
+            if not linked_qs:
+                continue
+            primary_q = linked_qs[0]
+            meta = voice_meta_by_qid.get(primary_q.id)
+            if meta and meta.get("transcript_confidence") == "unclear":
+                prev = rec.current_status
+                rec.previous_status = prev
+                rec.current_status = "still_unclear"
+                rec.manual_review_flagged = True
+                rec.resolution_explanation = (
+                    "Client answered via voice, but speech transcription confidence was 'unclear'. "
+                    "Requirement cannot be marked confirmed or clarified until reviewed or repeated."
+                )
+                rec.remaining_information_needed = (
+                    f"Verify or repeat spoken response for: {rec.requirement_title}"
+                )
+                rec.follow_up_question = (
+                    f"Parts of your spoken answer for '{rec.requirement_title}' were unclear. Could you clarify or type the exact decision?"
+                )
+                rec.follow_up_why = "Low-confidence speech transcripts must not become confirmed scope."
+                rec.updated_at = now_iso
 
     def _evaluate_deterministic(
         self,
@@ -1129,8 +1196,14 @@ class ClarityLoopService:
             )
 
             target_status = item.evaluated_status
-            # Never let deterministic vague/conflicting guards be bypassed by unverified AI claim
-            if rec.current_status in {"conflicting", "still_unclear"} and not client_ok:
+            fabricated_in_eval = detect_fabricated_specifics(
+                f"{item.resolution_explanation} {item.remaining_information_needed or ''}",
+                f"{brief_record.raw_client_request}\n{joined_answers_blob}",
+            )
+            # Never let deterministic vague/conflicting guards or fabricated specifics mark resolved
+            if fabricated_in_eval and target_status in {"confirmed", "clarified"}:
+                target_status = "still_unclear"
+            elif rec.current_status in {"conflicting", "still_unclear"} and not client_ok:
                 target_status = rec.current_status
             elif target_status == "confirmed" and not orig_ok:
                 target_status = "clarified" if client_ok else "still_unclear"

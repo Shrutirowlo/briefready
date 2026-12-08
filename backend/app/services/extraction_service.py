@@ -13,7 +13,7 @@ from ..schemas import (
     RiskContradictionSchema,
     UnresolvedDecisionSchema,
 )
-from .evidence_service import EvidenceService
+from .evidence_service import EvidenceService, detect_fabricated_specifics
 from .gemini_service import GeminiService
 from .question_service import QuestionService
 from .scoring_service import ScoringService
@@ -50,33 +50,39 @@ def build_final_brief(
     project_context: Optional[str],
     requirements: list[RequirementItemSchema],
     decisions: list[UnresolvedDecisionSchema],
+    applied_client_preferences: Optional[list[str]] = None,
 ) -> FinalBriefContentSchema:
-    confirmed = [r for r in requirements if r.category == "confirmed"]
+    # Strictly only client-verified confirmed items belong in confirmed deliverables/acceptance criteria
+    confirmed = [
+        r
+        for r in requirements
+        if r.category == "confirmed" and r.verification_status == "confirmed"
+    ]
     unclear = [r for r in requirements if r.category == "unclear"]
     missing = [r for r in requirements if r.category == "missing"]
 
     overview = (
         (project_context or "").strip()
-        or f"{name} for {client_name}, structured around {len(confirmed)} evidence-verified requirements and {len(unclear) + len(missing)} clarification items."
+        or f"{name} for {client_name}, structured around {len(confirmed)} client-verified requirements and {len(unclear) + len(missing)} clarification items."
     )
 
     objectives = [f"Deliver {r.title}: {r.explanation}" for r in confirmed[:4]] or [
-        f"Clarify and deliver core {name} scope for {client_name}."
+        f"Clarify and confirm core {name} scope with {client_name} before delivery."
     ]
     deliverables = [
         f"{r.title} ({r.scope_bucket.replace('_', ' ')})" for r in confirmed
     ] or ["Discovery & Requirement Sign-Off Package"]
 
     out_of_scope = [
-        "Unverified third-party integrations not explicitly stated in confirmed requirements"
+        "Unverified suggestions or third-party integrations not explicitly confirmed by the client"
     ] + [
-        f"Deferred Phase 2 candidate: {r.title}"
+        f"Deferred optional candidate: {r.title}"
         for r in requirements
         if r.scope_bucket == "could_have"
     ]
 
     acceptance = [
-        f'{r.title} verified against client quote ("{(r.source_evidence or "")[:70]}")'
+        f'{r.title} backed by client quote ("{(r.source_evidence or "")[:70]}")'
         for r in confirmed
     ]
 
@@ -84,7 +90,10 @@ def build_final_brief(
         f"Open decision: {d.title} — {d.recommended_action}"
         for d in decisions
         if d.status == "open"
-    ] + [f"Missing prerequisite: {m.title}" for m in missing]
+    ] + [f"Missing detail: {m.title}" for m in missing] + [
+        f"Unverified suggestion awaiting client confirmation: {u.title}"
+        for u in unclear[:5]
+    ]
 
     return FinalBriefContentSchema(
         project_overview=overview,
@@ -93,6 +102,7 @@ def build_final_brief(
         out_of_scope=out_of_scope,
         acceptance_criteria=acceptance,
         assumptions_and_limitations=assumptions,
+        applied_client_preferences=list(applied_client_preferences or []),
     )
 
 
@@ -153,7 +163,7 @@ class ExtractionService:
             payload.raw_client_request, raw_reqs
         )
 
-        risks = [
+        raw_risks = [
             RiskContradictionSchema(
                 id=_uid("risk"),
                 title=r.title,
@@ -167,6 +177,7 @@ class ExtractionService:
             )
             for r in ai_out.risks
         ]
+        risks, unverified_risks = EvidenceService.verify_risks(payload.raw_client_request, raw_risks)
 
         decisions = [
             UnresolvedDecisionSchema(
@@ -200,19 +211,27 @@ class ExtractionService:
             ],
         )
 
-        final_brief = FinalBriefContentSchema(
-            project_overview=ai_out.project_overview,
-            objectives=ai_out.objectives,
-            deliverables=ai_out.deliverables,
-            out_of_scope=ai_out.out_of_scope,
-            acceptance_criteria=ai_out.acceptance_criteria,
-            assumptions_and_limitations=ai_out.assumptions_and_limitations,
+        # Build final brief strictly from verified requirements + filter out hallucinated AI specifics
+        safe_overview = (
+            ai_out.project_overview
+            if not detect_fabricated_specifics(ai_out.project_overview, payload.raw_client_request)
+            else None
         )
+        final_brief = build_final_brief(
+            name=payload.name.strip(),
+            client_name=payload.client_name.strip(),
+            project_context=payload.project_context or safe_overview,
+            requirements=verified_reqs,
+            decisions=decisions,
+        )
+        verification_summary = EvidenceService.summarize_verification(verified_reqs, unverified_risks)
 
         brief = ProjectBriefSchema(
             id=_uid("brief"),
             name=payload.name.strip(),
+            client_id=payload.client_id,
             client_name=payload.client_name.strip(),
+            client_email=payload.client_email.strip().lower() if payload.client_email else None,
             created_at=now,
             updated_at=now,
             status="needs_clarification" if (decisions or risks) else "in_review",
@@ -229,6 +248,7 @@ class ExtractionService:
             questions=questions,
             scenarios=[],
             final_brief=final_brief,
+            verification_summary=verification_summary,
         )
         scores = ScoringService.calculate_scores(brief)
         if scores.open_decisions_count == 0 and scores.unresolved_risks_count == 0 and scores.readiness_score >= 80:
@@ -386,7 +406,8 @@ class ExtractionService:
             )
 
         verified_reqs, evidence_spans = EvidenceService.verify_requirements(raw, raw_reqs)
-        all_questions = QuestionService.ensure_questions(verified_reqs, risks, questions)
+        verified_risks, unverified_risks = EvidenceService.verify_risks(raw, risks)
+        all_questions = QuestionService.ensure_questions(verified_reqs, verified_risks, questions)
         final_brief = build_final_brief(
             name=payload.name.strip(),
             client_name=payload.client_name.strip(),
@@ -394,14 +415,17 @@ class ExtractionService:
             requirements=verified_reqs,
             decisions=decisions,
         )
+        verification_summary = EvidenceService.summarize_verification(verified_reqs, unverified_risks)
 
         brief = ProjectBriefSchema(
             id=_uid("brief"),
             name=payload.name.strip(),
+            client_id=payload.client_id,
             client_name=payload.client_name.strip(),
+            client_email=payload.client_email.strip().lower() if payload.client_email else None,
             created_at=now,
             updated_at=now,
-            status="needs_clarification" if (decisions or risks) else "in_review",
+            status="needs_clarification" if (decisions or verified_risks) else "in_review",
             is_demo=True,
             analysis_mode="demo",
             raw_client_request=raw,
@@ -409,12 +433,13 @@ class ExtractionService:
             target_deadline=payload.target_deadline,
             budget_range=payload.budget_range,
             requirements=verified_reqs,
-            risks=risks,
+            risks=verified_risks,
             evidence=evidence_spans,
             decisions=decisions,
             questions=all_questions,
             scenarios=[],
             final_brief=final_brief,
+            verification_summary=verification_summary,
         )
         scores = ScoringService.calculate_scores(brief)
         if scores.open_decisions_count == 0 and scores.unresolved_risks_count == 0 and scores.readiness_score >= 80:

@@ -260,17 +260,14 @@ export function BriefStoreProvider({ children }: { children: React.ReactNode }) 
         setBriefs((prev) => [created, ...prev]);
         setActiveBriefId(created.id);
         showToast(
-          `Analyzed "${created.name}" (${created.requirements.length} requirements · ${
-            created.analysisMode === 'gemini' ? 'Gemini AI' : 'Demo Mode'
-          }).`,
+          `Project "${created.name}" organized (${created.requirements.length} requirements found).`,
           'success'
         );
         return created;
       } catch (err) {
         if (err instanceof ApiError && err.isNetworkError) {
-          // If backend server is offline, allow Demo fallback ONLY when mode !== 'gemini'
           if (input.mode === 'gemini') {
-            const msg = 'Backend server is offline; cannot reach Live Gemini AI.';
+            const msg = 'Enhanced assistant could not be reached right now. Please switch to Automatic mode or try again.';
             setApiError(msg);
             throw new Error(msg);
           }
@@ -278,12 +275,12 @@ export function BriefStoreProvider({ children }: { children: React.ReactNode }) 
           setBriefs((prev) => [created, ...prev]);
           setActiveBriefId(created.id);
           showToast(
-            `Analyzed "${created.name}" in local offline Demo Mode.`,
+            `Analyzed "${created.name}" using offline fallback. Changes are saved locally until your connection returns.`,
             'warning'
           );
           return created;
         }
-        const msg = err instanceof Error ? err.message : 'Analysis failed.';
+        const msg = err instanceof Error ? err.message : 'Unable to analyze this project. Check your notes and try again.';
         setApiError(msg);
         showToast(msg, 'error');
         throw err;
@@ -600,7 +597,7 @@ export function BriefStoreProvider({ children }: { children: React.ReactNode }) 
         briefId,
         () => updateFinalBriefApi(briefId, finalBrief),
         (brief) => ({ ...brief, finalBrief }),
-        'Final Project Brief saved to SQLite.'
+        'Final Project Brief saved.'
       );
     },
     [syncMutation]
@@ -632,10 +629,10 @@ export function BriefStoreProvider({ children }: { children: React.ReactNode }) 
       const restored = await resetDemoApi();
       setBriefs(restored);
       setActiveBriefId(restored[0]?.id ?? '');
-      showToast('Sample briefs loaded into your isolated workspace.', 'info');
+      showToast('Sample projects loaded into your workspace.', 'info');
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Could not load sample demo briefs.',
+        err instanceof Error ? err.message : 'Could not load sample projects. Please try again.',
         'error'
       );
     }

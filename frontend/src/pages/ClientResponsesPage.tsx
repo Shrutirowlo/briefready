@@ -40,9 +40,9 @@ const PRIORITY_BADGE: Record<
   FeaturePriorityChoice,
   { label: string; tone: 'dark' | 'success' | 'neutral' | 'error' | 'warning' }
 > = {
-  must_have: { label: 'Must Have', tone: 'dark' },
-  should_have: { label: 'Should Have', tone: 'success' },
-  could_have: { label: 'Could Have', tone: 'neutral' },
+  must_have: { label: 'Essential', tone: 'dark' },
+  should_have: { label: 'Important', tone: 'success' },
+  could_have: { label: 'Nice to Have', tone: 'neutral' },
   not_needed: { label: 'Not Needed', tone: 'error' },
   need_more_info: { label: 'Need More Info', tone: 'warning' },
 };
@@ -155,12 +155,12 @@ export function ClientResponsesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold text-[#0C0A08]">
+          <h1 className="text-[26px] font-semibold text-[#171b3c]">
             Client Clarification Portal & Responses
           </h1>
-          <p className="text-[14px] text-[#6D6C6B] mt-1">
+          <p className="text-[14px] text-[#66708f] mt-1">
             Generate secure client questionnaires, inspect submitted answers and budget mismatches, and approve updated requirements for{' '}
-            <strong className="text-[#0C0A08]">{activeBrief.name}</strong>.
+            <strong className="text-[#171b3c]">{activeBrief.name}</strong>.
           </p>
         </div>
 
@@ -168,10 +168,10 @@ export function ClientResponsesPage() {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<RefreshCw className="h-4 w-4" />}
+            leftIcon={<RefreshCw className="h-4 w-4 text-[#7769d8]" />}
             onClick={() => navigate('/app/clarity-loop')}
           >
-            Open Clarity Loop
+            Open Clarification Tracker
           </Button>
           <Button
             variant="secondary"
@@ -196,20 +196,20 @@ export function ClientResponsesPage() {
       {latestCredentials && (
         <Card dark padding="md" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-[#E4F222]">
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-[#c5beff]">
               Active Shareable Client Link (Copy & Share Now)
             </span>
             <div className="flex items-center gap-2">
-              <KeyRound className="h-3.5 w-3.5 text-[#E4F222]" />
-              <span className="text-[12px] text-[#A8A4A0]">Access Code:</span>
-              <code className="px-2 py-0.5 rounded bg-[#E4F222] text-[#0C0A08] font-mono font-bold text-[13px]">
+              <KeyRound className="h-3.5 w-3.5 text-[#b5aeff]" />
+              <span className="text-[12px] text-[#b4bce0]">Access Code:</span>
+              <code className="px-2 py-0.5 rounded-lg bg-[#7769d8] text-white font-mono font-bold text-[13px]">
                 {latestCredentials.accessCode}
               </code>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <code className="flex-1 rounded-lg bg-[#242221] border border-[#353230] px-3 py-2 text-[12px] text-white break-all">
+            <code className="flex-1 rounded-xl bg-white/8 border border-white/15 px-3 py-2 text-[12px] text-white break-all">
               {`${window.location.origin}${latestCredentials.portalPath}`}
             </code>
             <div className="flex items-center gap-2">
@@ -238,7 +238,7 @@ export function ClientResponsesPage() {
                 href={latestCredentials.portalPath}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#E4F222] text-[#0C0A08] text-[12.5px] font-semibold hover:bg-[#D9E81A]"
+                className="br-glass-btn inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-gradient-to-br from-[#7769d8] to-[#5148a9] text-white text-[12.5px] font-semibold"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Open Portal
@@ -256,15 +256,15 @@ export function ClientResponsesPage() {
       )}
 
       {loading ? (
-        <Card padding="lg" className="flex items-center justify-center gap-2.5 py-12 text-[#6D6C6B]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#0C0A08]" />
+        <Card padding="lg" className="flex items-center justify-center gap-2.5 py-12 text-[#66708f]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#7769d8]" />
           <span>Loading client invitations and submitted responses...</span>
         </Card>
       ) : invitations.length === 0 ? (
         <EmptyState
           icon={<Send className="h-5 w-5" />}
           title="No client questionnaire generated yet"
-          description="Generate a secure, context-aware questionnaire from your AI analysis so the client can confirm requirements, feature priorities, and budget preferences."
+          description="Create a simple, secure questionnaire from your Project Insights so your client can confirm requirements, feature priorities, and budget expectations."
           action={
             <Button
               variant="lime"
@@ -280,7 +280,7 @@ export function ClientResponsesPage() {
           {/* Invitation Status History Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <Card padding="lg" className="lg:col-span-5 space-y-4">
-              <h2 className="text-[16px] font-semibold text-[#0C0A08]">
+              <h2 className="text-[16px] font-semibold text-[#171b3c]">
                 Invitation Links ({invitations.length})
               </h2>
 
@@ -290,7 +290,7 @@ export function ClientResponsesPage() {
                   return (
                     <div
                       key={inv.id}
-                      className="rounded-xl border border-[#D2CECB] p-4 space-y-3 bg-[#FAF9F7]"
+                      className="rounded-xl border border-[#d6dbf3] p-4 space-y-3 bg-[#f4f6ff]/75"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -322,18 +322,18 @@ export function ClientResponsesPage() {
                             </Badge>
                           )}
                         </div>
-                        <span className="text-[11.5px] font-mono text-[#6D6C6B]">
+                        <span className="text-[11.5px] font-mono text-[#66708f]">
                           token: {inv.tokenPrefix}...
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-[12px] text-[#4B4947]">
+                      <div className="grid grid-cols-2 gap-2 text-[12px] text-[#414b70]">
                         <div>
-                          <span className="text-[#6D6C6B]">Created: </span>
+                          <span className="text-[#66708f]">Created: </span>
                           <strong>{formatShortDate(inv.createdAt)}</strong>
                         </div>
                         <div>
-                          <span className="text-[#6D6C6B]">Expires: </span>
+                          <span className="text-[#66708f]">Expires: </span>
                           <strong>{formatShortDate(inv.expiresAt)}</strong>
                         </div>
                         {inv.submittedAt && (
@@ -345,8 +345,8 @@ export function ClientResponsesPage() {
 
                       <div>
                         <div className="flex justify-between text-[12px] mb-1">
-                          <span className="text-[#6D6C6B]">Response Completion</span>
-                          <span className="font-semibold tabular-nums">
+                          <span className="text-[#66708f]">Response Completion</span>
+                          <span className="font-semibold text-[#171b3c] tabular-nums">
                             {inv.answeredQuestions}/{inv.totalQuestions} ({inv.completionPercent}%)
                           </span>
                         </div>
@@ -400,7 +400,7 @@ export function ClientResponsesPage() {
               {primaryInvitation?.budgetPreference && (
                 <Card padding="lg" className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-[16px] font-semibold text-[#0C0A08] flex items-center gap-2">
+                    <h2 className="text-[16px] font-semibold text-[#171b3c] flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-[#18A957]" />
                       Client Budget & Timeline Preferences
                     </h2>
@@ -410,33 +410,33 @@ export function ClientResponsesPage() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[13px]">
-                    <div className="rounded-lg bg-[#F4F2F0] p-3">
-                      <div className="text-[11px] text-[#6D6C6B]">Approx. Budget</div>
-                      <div className="font-semibold text-[#0C0A08] mt-0.5">
+                    <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3">
+                      <div className="text-[11px] text-[#66708f]">Approx. Budget</div>
+                      <div className="font-semibold text-[#171b3c] mt-0.5">
                         {primaryInvitation.budgetPreference.approximateBudget}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-[#F4F2F0] p-3">
-                      <div className="text-[11px] text-[#6D6C6B]">Flexibility</div>
-                      <div className="font-semibold text-[#0C0A08] mt-0.5 capitalize">
+                    <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3">
+                      <div className="text-[11px] text-[#66708f]">Flexibility</div>
+                      <div className="font-semibold text-[#171b3c] mt-0.5 capitalize">
                         {primaryInvitation.budgetPreference.budgetFlexibility.replace('_', ' ')}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-[#F4F2F0] p-3">
-                      <div className="text-[11px] text-[#6D6C6B]">Preferred Timeline</div>
-                      <div className="font-semibold text-[#0C0A08] mt-0.5">
+                    <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3">
+                      <div className="text-[11px] text-[#66708f]">Preferred Timeline</div>
+                      <div className="font-semibold text-[#171b3c] mt-0.5">
                         {primaryInvitation.budgetPreference.preferredTimeline}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-[#F4F2F0] p-3">
-                      <div className="text-[11px] text-[#6D6C6B]">Willing to Phase</div>
-                      <div className="font-semibold text-[#0C0A08] mt-0.5 capitalize">
+                    <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3">
+                      <div className="text-[11px] text-[#66708f]">Willing to Phase</div>
+                      <div className="font-semibold text-[#171b3c] mt-0.5 capitalize">
                         {primaryInvitation.budgetPreference.willingToPhase.replace(/_/g, ' ')}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-[#F4F2F0] p-3 col-span-2">
-                      <div className="text-[11px] text-[#6D6C6B]">Essential Over Optional</div>
-                      <div className="font-semibold text-[#0C0A08] mt-0.5 capitalize">
+                    <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3 col-span-2">
+                      <div className="text-[11px] text-[#66708f]">Essential Over Optional</div>
+                      <div className="font-semibold text-[#171b3c] mt-0.5 capitalize">
                         {primaryInvitation.budgetPreference.essentialOverOptional.replace(/_/g, ' ')}
                       </div>
                     </div>
@@ -448,7 +448,7 @@ export function ClientResponsesPage() {
                         <ShieldAlert className="h-4 w-4 shrink-0" />
                         Budget & Scope Mismatch Warnings
                       </div>
-                      <ul className="space-y-1 text-[13px] text-[#0C0A08] list-disc pl-5">
+                      <ul className="space-y-1 text-[13px] text-[#171b3c] list-disc pl-5">
                         {primaryInvitation.budgetPreference.mismatchWarnings?.map((w, i) => (
                           <li key={i}>{w}</li>
                         ))}
@@ -462,20 +462,20 @@ export function ClientResponsesPage() {
               {primaryInvitation && (
                 <Card padding="lg" className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[16px] font-semibold text-[#0C0A08]">
+                    <h2 className="text-[16px] font-semibold text-[#171b3c]">
                       Questionnaire Responses
                     </h2>
-                    <span className="text-[12px] text-[#6D6C6B]">
+                    <span className="text-[12px] text-[#66708f]">
                       {primaryInvitation.answeredQuestions} of {primaryInvitation.totalQuestions} answered
                     </span>
                   </div>
 
                   {primaryInvitation.responses.length === 0 ? (
-                    <p className="text-[13px] text-[#6D6C6B]">
+                    <p className="text-[13px] text-[#66708f]">
                       Waiting for the client to open the link and submit responses.
                     </p>
                   ) : (
-                    <div className="divide-y divide-[#EEECE8]">
+                    <div className="divide-y divide-[#e6e9f7]">
                       {primaryInvitation.questions.map((q) => {
                         const resp = primaryInvitation.responses.find(
                           (r) => r.questionId === q.id
@@ -484,18 +484,45 @@ export function ClientResponsesPage() {
                           <div key={q.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
                             <div className="flex items-center gap-2">
                               <Badge tone="neutral">{q.category.replace('_', ' ')}</Badge>
-                              <span className="text-[13px] font-semibold text-[#0C0A08]">
+                              <span className="text-[13px] font-semibold text-[#171b3c]">
                                 {q.prompt}
                               </span>
                             </div>
-                            {resp && (resp.selectedOptions.length > 0 || resp.textAnswer) ? (
-                              <div className="text-[13px] text-[#117A40] bg-[#EAF7F0] rounded-lg px-3 py-2">
-                                {resp.selectedOptions.join(', ')}
-                                {resp.otherText ? ` (Other: ${resp.otherText})` : ''}
-                                {resp.textAnswer ? ` ${resp.textAnswer}` : ''}
+                            {resp && (
+                              resp.selectedOptions.length > 0 ||
+                              resp.textAnswer ||
+                              resp.originalTranscript ||
+                              resp.englishTranslation
+                            ) ? (
+                              <div className="text-[13px] text-[#117A40] bg-[#EAF7F0] rounded-xl px-3 py-2 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {resp.inputMode && resp.inputMode !== 'text' && (
+                                    <Badge tone="neutral">Voice ({resp.detectedLanguage || 'audio'})</Badge>
+                                  )}
+                                  {resp.transcriptConfidence === 'unclear' && (
+                                    <Badge tone="warning">Unclear Audio — Needs Review</Badge>
+                                  )}
+                                </div>
+                                <div>
+                                  {resp.selectedOptions.join(', ')}
+                                  {resp.otherText ? ` (Other: ${resp.otherText})` : ''}
+                                  {resp.englishTranslation
+                                    ? ` ${resp.englishTranslation}`
+                                    : resp.textAnswer
+                                      ? ` ${resp.textAnswer}`
+                                      : ''}
+                                </div>
+                                {resp.originalTranscript &&
+                                  resp.englishTranslation &&
+                                  resp.originalTranscript.trim() !== resp.englishTranslation.trim() && (
+                                    <div className="text-[12px] text-[#414b70] border-t border-[#CBEAD7] pt-1">
+                                      <strong>Original ({resp.detectedLanguage || 'spoken'}):</strong>{' '}
+                                      {resp.originalTranscript}
+                                    </div>
+                                  )}
                               </div>
                             ) : (
-                              <div className="text-[12.5px] text-[#6D6C6B] italic">
+                              <div className="text-[12.5px] text-[#66708f] italic">
                                 No answer recorded
                               </div>
                             )}
@@ -510,10 +537,10 @@ export function ClientResponsesPage() {
               {/* Feature Priorities */}
               {primaryInvitation && primaryInvitation.featurePriorities.length > 0 && (
                 <Card padding="lg" className="space-y-3">
-                  <h2 className="text-[16px] font-semibold text-[#0C0A08]">
+                  <h2 className="text-[16px] font-semibold text-[#171b3c]">
                     Feature Priority Selections
                   </h2>
-                  <div className="divide-y divide-[#EEECE8]">
+                  <div className="divide-y divide-[#e6e9f7]">
                     {primaryInvitation.featurePriorities.map((fp) => {
                       const chosen = fp.clientPriority;
                       return (
@@ -522,10 +549,10 @@ export function ClientResponsesPage() {
                           className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                           <div>
-                            <div className="text-[13.5px] font-semibold text-[#0C0A08]">
+                            <div className="text-[13.5px] font-semibold text-[#171b3c]">
                               {fp.featureTitle}
                             </div>
-                            <div className="text-[12px] text-[#6D6C6B]">
+                            <div className="text-[12px] text-[#66708f]">
                               AI Suggested: {PRIORITY_BADGE[fp.suggestedPriority].label}
                               {fp.origin === 'client_added' ? ' · Added by Client' : ''}
                             </div>
@@ -550,20 +577,20 @@ export function ClientResponsesPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <Card padding="lg" className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-[16px] font-semibold text-[#0C0A08] flex items-center gap-2">
+                <h2 className="text-[16px] font-semibold text-[#171b3c] flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-[#18A957]" />
                   Requirements Confirmed via Questionnaire ({questionnaireReqs.length})
                 </h2>
                 <button
                   type="button"
                   onClick={() => navigate('/app/evidence')}
-                  className="text-[12.5px] font-semibold text-[#0C0A08] hover:underline cursor-pointer"
+                  className="text-[12.5px] font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline cursor-pointer"
                 >
-                  Evidence Ledger →
+                  Requirement Sources →
                 </button>
               </div>
               {questionnaireReqs.length === 0 ? (
-                <p className="text-[13px] text-[#6D6C6B]">
+                <p className="text-[13px] text-[#66708f]">
                   Once the client submits the questionnaire, newly confirmed or updated requirements will appear here with Questionnaire evidence tags while preserving the original request.
                 </p>
               ) : (
@@ -571,10 +598,10 @@ export function ClientResponsesPage() {
                   {questionnaireReqs.map((r) => (
                     <div
                       key={r.id}
-                      className="rounded-lg bg-[#EAF7F0] border border-[#BCE6CE] p-3 space-y-1"
+                      className="rounded-xl bg-[#EAF7F0] border border-[#BCE6CE] p-3 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[13.5px] font-semibold text-[#0C0A08]">
+                        <span className="text-[13.5px] font-semibold text-[#171b3c]">
                           {r.title}
                         </span>
                         <Badge tone="success">{r.scopeBucket.replace('_', ' ')}</Badge>
@@ -588,14 +615,14 @@ export function ClientResponsesPage() {
 
             <Card padding="lg" className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-[16px] font-semibold text-[#0C0A08] flex items-center gap-2">
+                <h2 className="text-[16px] font-semibold text-[#171b3c] flex items-center gap-2">
                   <HelpCircle className="h-4 w-4 text-[#E6A23C]" />
                   Remaining Open Questions ({remainingQuestions.length})
                 </h2>
                 <button
                   type="button"
                   onClick={() => navigate('/app/questions')}
-                  className="text-[12.5px] font-semibold text-[#0C0A08] hover:underline cursor-pointer"
+                  className="text-[12.5px] font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline cursor-pointer"
                 >
                   Open Questions →
                 </button>
@@ -609,9 +636,9 @@ export function ClientResponsesPage() {
                   {remainingQuestions.map((q) => (
                     <div
                       key={q.id}
-                      className="rounded-lg bg-[#FAF9F7] border border-[#EEECE8] p-3 text-[13px]"
+                      className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3 text-[13px] text-[#171b3c]"
                     >
-                      <span className="font-semibold text-[#0C0A08]">
+                      <span className="font-semibold text-[#5148a9]">
                         [{q.priority.toUpperCase()}]
                       </span>{' '}
                       {q.question}
@@ -624,10 +651,10 @@ export function ClientResponsesPage() {
 
           {primaryInvitation && (primaryInvitation.auditLogs?.length ?? 0) > 0 && (
             <Card padding="lg" className="space-y-3">
-              <h2 className="text-[15.5px] font-semibold text-[#0C0A08]">
+              <h2 className="text-[15.5px] font-semibold text-[#171b3c]">
                 Invitation Audit Record
               </h2>
-              <div className="divide-y divide-[#EEECE8] text-[12.5px]">
+              <div className="divide-y divide-[#e6e9f7] text-[12.5px]">
                 {primaryInvitation.auditLogs?.map((log) => (
                   <div
                     key={log.id}
@@ -635,9 +662,9 @@ export function ClientResponsesPage() {
                   >
                     <div className="flex items-center gap-2">
                       <Badge tone="neutral">{log.eventType}</Badge>
-                      <span className="text-[#0C0A08]">{log.detail}</span>
+                      <span className="text-[#171b3c]">{log.detail}</span>
                     </div>
-                    <span className="text-[#6D6C6B] font-mono text-[11.5px]">
+                    <span className="text-[#66708f] font-mono text-[11.5px]">
                       {log.actor} · {formatShortDate(log.createdAt)}
                     </span>
                   </div>

@@ -65,7 +65,7 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
     return (
       <>
         <span>{before}</span>
-        <mark className="bg-[#E4F222] text-[#0C0A08] px-1 py-0.5 rounded font-medium">
+        <mark className="bg-[#dcd6ff] text-[#171b3c] px-1 py-0.5 rounded font-medium border border-[#b7adf7]">
           {match}
         </mark>
         <span>{after}</span>
@@ -87,16 +87,37 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold text-[#0C0A08]">Evidence Ledger</h1>
-          <p className="text-[14px] text-[#6D6C6B] mt-1">
-            Audit every extracted requirement against exact supporting phrases in {activeBrief.clientName}'s original request.
+          <h1 className="text-[26px] font-semibold text-[#171b3c]">Requirement Sources</h1>
+          <p className="text-[14px] text-[#66708f] mt-1">
+            See exact messages from {activeBrief.clientName} that back up each requirement.
           </p>
         </div>
         <Card padding="sm" className="flex items-center gap-3">
-          <div className="text-[12px] text-[#6D6C6B]">Verified Quote Coverage</div>
-          <div className="text-[20px] font-semibold text-[#0C0A08] tabular-nums">{coveragePct}%</div>
+          <div className="text-[12px] text-[#66708f]">Source Coverage</div>
+          <div className="text-[20px] font-semibold text-[#5148a9] tabular-nums">{coveragePct}%</div>
         </Card>
       </div>
+
+      {activeBrief.verificationSummary && (
+        <Card padding="md" className="flex flex-wrap items-center justify-between gap-3 bg-white/75">
+          <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
+            <Badge tone="success" dot>
+              {activeBrief.verificationSummary.verifiedClientFacts} Verified Client Facts
+            </Badge>
+            <Badge tone={activeBrief.verificationSummary.downgradedClaims > 0 ? 'warning' : 'neutral'}>
+              {activeBrief.verificationSummary.downgradedClaims} Downgraded Claims
+            </Badge>
+            {activeBrief.verificationSummary.flaggedHallucinations > 0 && (
+              <Badge tone="error">
+                {activeBrief.verificationSummary.flaggedHallucinations} Unsupported Specifics Flagged
+              </Badge>
+            )}
+          </div>
+          <span className="text-[11.5px] text-[#66708f]">
+            {activeBrief.verificationSummary.note}
+          </span>
+        </Card>
+      )}
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-2">
@@ -121,10 +142,10 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer ${
+            className={`br-glass-btn px-3 py-1.5 rounded-xl text-[12.5px] font-medium cursor-pointer ${
               filter === tab.id
-                ? 'bg-[#1A1919] text-white'
-                : 'bg-white border border-[#D2CECB] text-[#4B4947] hover:bg-[#EEECE8]'
+                ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
+                : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c] shadow-[0_2px_10px_rgba(76,91,150,0.05)]'
             }`}
           >
             {tab.label}
@@ -136,8 +157,8 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Card padding="lg" className="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15.5px] font-semibold text-[#0C0A08] flex items-center gap-2">
-              <FileSearch className="h-4 w-4" />
+            <h2 className="text-[15.5px] font-semibold text-[#171b3c] flex items-center gap-2">
+              <FileSearch className="h-4 w-4 text-[#7769d8]" />
               Original Client Source Text
             </h2>
             {selectedEvidence && (
@@ -155,11 +176,11 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             )}
           </div>
 
-          <div className="rounded-lg bg-[#F4F2F0] border border-[#D2CECB] p-4 text-[13.5px] text-[#2A2827] leading-relaxed whitespace-pre-wrap">
+          <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#d6dbf3] p-4 text-[13.5px] text-[#292e56] leading-relaxed whitespace-pre-wrap">
             {highlightedSource}
           </div>
 
-          <p className="text-[12px] text-[#6D6C6B]">
+          <p className="text-[12px] text-[#66708f]">
             Click any requirement row on the right to highlight its exact matching span inside the original message.
           </p>
         </Card>
@@ -168,19 +189,21 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           {filteredRows.length === 0 ? (
             <EmptyState
               icon={<ShieldAlert className="h-5 w-5" />}
-              title="No evidence items match this filter"
-              description="Try selecting All to review all extracted requirements."
+              title="No matching requirements found"
+              description="Try selecting All to review every requirement and its original client message."
             />
           ) : (
             filteredRows.map((ev) => {
               const isSelected = selectedEvidence?.id === ev.id;
               const isEditing = editingReqId === ev.requirementId;
+              const linkedReq = activeBrief.requirements.find((r) => r.id === ev.requirementId);
+              const vDetail = linkedReq?.verificationDetails;
               return (
                 <Card
                   key={ev.id}
                   padding="md"
                   className={`transition-all ${
-                    isSelected ? 'ring-2 ring-[#1A1919]' : 'hover:border-[#9E9B98]'
+                    isSelected ? 'ring-2 ring-[#7769d8]' : 'hover:border-[#b7b0f0]'
                   }`}
                 >
                   <div
@@ -205,13 +228,13 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                           dot
                         >
                           {ev.verificationStatus === 'verified'
-                            ? 'Exact Match Verified'
+                            ? 'Supported by Client Messages'
                             : ev.verificationStatus === 'partial'
-                            ? 'Partial / Needs Review'
-                            : 'Unverified / No Quote'}
+                            ? 'Needs More Detail'
+                            : 'Missing Client Quote'}
                         </Badge>
                         {ev.startIndex !== null && ev.endIndex !== null && (
-                          <span className="text-[11px] font-mono text-[#6D6C6B]">
+                          <span className="text-[11px] font-mono text-[#66708f]">
                             chars {ev.startIndex}–{ev.endIndex}
                           </span>
                         )}
@@ -238,44 +261,64 @@ function EvidenceLedgerInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                       </Button>
                     </div>
 
-                    <h3 className="text-[15px] font-semibold text-[#0C0A08]">
+                    <h3 className="text-[15px] font-semibold text-[#171b3c]">
                       {ev.requirementTitle}
                     </h3>
 
                     <div
-                      className={`rounded-lg p-3 text-[13px] ${
+                      className={`rounded-xl p-3 text-[13px] ${
                         ev.verificationStatus === 'verified'
-                          ? 'bg-[#EAF7F0] border border-[#BCE6CE] text-[#0C0A08]'
+                          ? 'bg-[#EAF7F0] border border-[#BCE6CE] text-[#171b3c]'
                           : ev.verificationStatus === 'partial'
-                          ? 'bg-[#FDF5E8] border border-[#F4D9AC] text-[#0C0A08]'
+                          ? 'bg-[#FDF5E8] border border-[#F4D9AC] text-[#171b3c]'
                           : 'bg-[#FBEEED] border border-[#F2C6C4] text-[#A83834]'
                       }`}
                     >
                       <span className="font-semibold">
-                        {ev.verificationStatus === 'unverified' ? 'Missing Evidence: ' : 'Source Quote: '}
+                        {ev.verificationStatus === 'unverified' ? 'Missing Client Message: ' : 'Original Client Message: '}
                       </span>
                       {ev.verificationStatus === 'unverified' ? ev.quote : `"${ev.quote}"`}
                     </div>
 
                     {ev.note && (
-                      <p className="text-[12px] text-[#6D6C6B] flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      <p className="text-[12px] text-[#66708f] flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7769d8]" />
                         <span>{ev.note}</span>
                       </p>
+                    )}
+
+                    {vDetail && (
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11.5px]">
+                        <Badge tone={vDetail.originType === 'client_fact' ? 'success' : 'warning'}>
+                          {vDetail.originType === 'client_fact'
+                            ? 'Client Fact'
+                            : vDetail.originType === 'manual'
+                            ? 'Freelancer Verified'
+                            : 'Needs Confirmation'}
+                        </Badge>
+                        <span className="text-[#66708f]">
+                          Alignment: <strong className="text-[#171b3c]">{vDetail.semanticSupport}</strong>
+                        </span>
+                        {vDetail.fabricatedSpecificsFlagged.length > 0 && (
+                          <span className="text-[#A83834] font-medium">
+                            Unverified specifics flagged: {vDetail.fabricatedSpecificsFlagged.join(', ')}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
                   {isEditing && (
                     <form
                       onSubmit={(e) => void handleSaveQuote(e, ev.requirementId)}
-                      className="mt-3 pt-3 border-t border-[#EEECE8] space-y-2"
+                      className="mt-3 pt-3 border-t border-[#e6e9f7] space-y-2"
                     >
                       <input
                         type="text"
                         value={quoteInput}
                         onChange={(e) => setQuoteInput(e.target.value)}
                         placeholder="Paste exact phrase from original client text..."
-                        className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                        className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                       />
                       <div className="flex justify-end gap-2">
                         <Button

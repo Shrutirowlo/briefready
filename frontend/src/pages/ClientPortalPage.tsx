@@ -4,41 +4,58 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BookmarkCheck,
+  Calendar,
   Check,
   CheckCircle2,
+  ExternalLink,
   KeyRound,
+  Languages,
   Loader2,
   Lock,
   MailCheck,
+  MessageSquare,
   Plus,
   Sparkles,
+  Video,
 } from 'lucide-react';
+import { BlueprintPrototypeViewer } from '../components/blueprint/BlueprintPrototypeViewer';
+import { VoiceRecorderControl } from '../components/voice/VoiceRecorderControl';
 import { Badge } from '../components/ui/Badge';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { PORTAL_STRINGS, SUPPORTED_LANGUAGE_OPTIONS } from '../i18n/portalStrings';
 import {
+  evaluateConversationalNextApi,
+  fetchClientPortalBlueprintApi,
   getClientPortalMetadataApi,
   requestPortalOtpApi,
+  saveClientPortalBlueprintDraftApi,
   saveClientPortalDraftApi,
   submitClientPortalApi,
+  transcribeClientVoiceAnswerApi,
   verifyClientPortalApi,
 } from '../services/api';
 import type {
   BudgetFlexibility,
   BudgetPreference,
+  ClientBlueprintFeedbackItemInput,
+  ClientBlueprintPayload,
   ClientPortalMetadata,
   ClientPortalQuestionnairePayload,
   ClientPortalSubmitResponse,
   ClientQuestionResponse,
+  ConversationalNextResponse,
   FeaturePriorityChoice,
   PhasingWillingness,
+  SupportedLanguage,
 } from '../types/brief';
 
 const PRIORITY_OPTIONS: Array<{ value: FeaturePriorityChoice; label: string; hint: string }> = [
-  { value: 'must_have', label: 'Must Have', hint: 'Essential for launch' },
-  { value: 'should_have', label: 'Should Have', hint: 'Important if budget fits' },
-  { value: 'could_have', label: 'Could Have', hint: 'Nice for Phase 2' },
+  { value: 'must_have', label: 'Essential', hint: 'Needed for main launch' },
+  { value: 'should_have', label: 'Important', hint: 'Include if budget allows' },
+  { value: 'could_have', label: 'Nice to Have', hint: 'Optional for later' },
   { value: 'not_needed', label: 'Not Needed', hint: 'Skip this' },
   { value: 'need_more_info', label: 'Need More Info', hint: 'Let’s discuss' },
 ];
@@ -75,12 +92,25 @@ export function ClientPortalPage() {
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
-  // Verified questionnaire payload
+  // Verified questionnaire & optional blueprint payload
   const [payload, setPayload] = useState<ClientPortalQuestionnairePayload | null>(null);
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [blueprintPayload, setBlueprintPayload] = useState<ClientBlueprintPayload | null>(null);
+  const [blueprintFeedback, setBlueprintFeedback] = useState<ClientBlueprintFeedbackItemInput[]>([]);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
 
   // Answers state
+  const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage>('en');
+  const [conversationalMode, setConversationalMode] = useState(false);
+  const [convIndex, setConvIndex] = useState(0);
+  const [convChecking, setConvChecking] = useState(false);
+  const [convFollowUp, setConvFollowUp] = useState<ConversationalNextResponse | null>(null);
+  const [convFollowUpCounts, setConvFollowUpCounts] = useState<Record<string, number>>({});
+  const [voiceReasons, setVoiceReasons] = useState<Record<string, string | null>>({});
+
   const [responses, setResponses] = useState<Record<string, ClientQuestionResponse>>({});
+  const [memoryChoices, setMemoryChoices] = useState<
+    Record<string, { decision: 'applied' | 'declined'; overrideValue?: string | null }>
+  >({});
   const [priorities, setPriorities] = useState<Record<string, FeaturePriorityChoice>>({});
   const [additionalFeatures, setAdditionalFeatures] = useState<
     Array<{ featureTitle: string; featureDescription: string; clientPriority: FeaturePriorityChoice }>
@@ -175,8 +205,51 @@ export function ClientPortalPage() {
       });
       setPriorities(initPrio);
 
+      if (data.returningClientMemories && data.returningClientMemories.length > 0) {
+        const initMem: Record<string, { decision: 'applied' | 'declined'; overrideValue?: string | null }> = {};
+        data.returningClientMemories.forEach((m) => {
+          if (m.decision !== 'pending') {
+            initMem[m.id] = { decision: m.decision, overrideValue: m.projectOverrideValue };
+          }
+        });
+        setMemoryChoices(initMem);
+      }
+
       if (data.existingBudgetPreference) {
         setBudget(data.existingBudgetPreference);
+      }
+      if (data.preferredLanguage) {
+        setPreferredLanguage(data.preferredLanguage);
+      }
+      if (typeof data.conversationalMode === 'boolean') {
+        setConversationalMode(data.conversationalMode);
+      }
+
+      if (meta?.includeBlueprint !== false) {
+        try {
+          const bp = await fetchClientPortalBlueprintApi(token, {
+            accessCode: accessCode.trim().toUpperCase(),
+            otpCode: otpCode.trim() || undefined,
+          });
+          setBlueprintPayload(bp);
+          if (bp.feedbackItems.length > 0) {
+            setBlueprintFeedback(
+              bp.feedbackItems.map((fb) => ({
+                targetType: fb.targetType,
+                targetId: fb.targetId,
+                screenId: fb.screenId,
+                targetTitle: fb.targetTitle,
+                clientAction: fb.clientAction,
+                clientExplanation: fb.clientExplanation,
+                proposedChange: fb.proposedChange,
+                requestedRoleId: fb.requestedRoleId,
+                requestedLayoutType: fb.requestedLayoutType,
+              }))
+            );
+          }
+        } catch {
+          setBlueprintPayload(null);
+        }
       }
     } catch (err) {
       setVerifyError(err instanceof Error ? err.message : 'Verification failed.');
@@ -239,8 +312,21 @@ export function ClientPortalPage() {
           clientPriority: priorities[fp.id] ?? fp.suggestedPriority,
         })),
         budgetPreference: budget,
+        preferredLanguage,
+        conversationalMode,
       });
-      setDraftSavedMsg(`Progress saved (${res.answeredQuestions} answered)`);
+      if (blueprintPayload) {
+        await saveClientPortalBlueprintDraftApi(token, {
+          accessCode: accessCode.trim().toUpperCase(),
+          otpCode: otpCode.trim() || undefined,
+          feedbackItems: blueprintFeedback,
+        });
+      }
+      setDraftSavedMsg(
+        `Progress saved (${res.answeredQuestions} questions${
+          blueprintPayload ? ` · ${blueprintFeedback.length} blueprint reviews` : ''
+        })`
+      );
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unable to save progress.');
     } finally {
@@ -263,6 +349,14 @@ export function ClientPortalPage() {
         })),
         additionalFeatures,
         budgetPreference: budget,
+        blueprintFeedback,
+        memoryDecisions: Object.entries(memoryChoices).map(([applicationId, val]) => ({
+          applicationId,
+          decision: val.decision,
+          projectOverrideValue: val.overrideValue ?? undefined,
+        })),
+        preferredLanguage,
+        conversationalMode,
       });
       setSubmittedResult(res);
     } catch (err) {
@@ -272,28 +366,139 @@ export function ClientPortalPage() {
     }
   };
 
+  const tPortal = PORTAL_STRINGS[preferredLanguage] || PORTAL_STRINGS.en;
+
+  const handleVoiceResultForQuestion = (
+    qId: string,
+    res: {
+      originalTranscript: string;
+      englishTranslation: string;
+      detectedLanguage: string;
+      transcriptConfidence: 'clear' | 'unclear';
+      confidenceReason?: string | null;
+      extractedRequirement?: string | null;
+      matchedOptions: string[];
+    },
+    edited: boolean
+  ) => {
+    setVoiceReasons((prev) => ({ ...prev, [qId]: res.confidenceReason ?? null }));
+    setResponses((prev) => {
+      const curr = prev[qId] ?? {
+        questionId: qId,
+        selectedOptions: [],
+        otherText: '',
+        textAnswer: '',
+      };
+      const mergedOpts = res.matchedOptions.length > 0
+        ? Array.from(new Set([...curr.selectedOptions, ...res.matchedOptions]))
+        : curr.selectedOptions;
+      return {
+        ...prev,
+        [qId]: {
+          ...curr,
+          selectedOptions: mergedOpts,
+          textAnswer: res.englishTranslation || res.originalTranscript,
+          inputMode: curr.selectedOptions.length > 0 || mergedOpts.length > 0 ? 'mixed' : 'voice',
+          detectedLanguage: res.detectedLanguage,
+          preferredLanguage,
+          originalTranscript: res.originalTranscript,
+          englishTranslation: res.englishTranslation,
+          transcriptConfidence: res.transcriptConfidence,
+          voiceExtractedRequirement: res.extractedRequirement ?? null,
+          userEditedTranscript: edited,
+        },
+      };
+    });
+  };
+
+  const handleConversationalNext = async (qId: string) => {
+    if (!payload) return;
+    const ans = responses[qId] ?? {
+      questionId: qId,
+      selectedOptions: [],
+      otherText: '',
+      textAnswer: '',
+    };
+    const qFollowCount = convFollowUpCounts[qId] ?? 0;
+    setConvChecking(true);
+    try {
+      const check = await evaluateConversationalNextApi(token, {
+        accessCode: accessCode.trim().toUpperCase(),
+        otpCode: otpCode.trim() || undefined,
+        currentQuestionId: qId,
+        response: ans,
+        preferredLanguage,
+        followUpCountForQuestion: qFollowCount,
+      });
+      if (check.needsFollowUp && qFollowCount < 1) {
+        setConvFollowUpCounts((prev) => ({ ...prev, [qId]: qFollowCount + 1 }));
+        setConvFollowUp(check);
+        return;
+      }
+      setConvFollowUp(null);
+      if (convIndex + 1 < payload.questions.length) {
+        setConvIndex((i) => i + 1);
+      } else {
+        setStep(2);
+      }
+    } catch {
+      setConvFollowUp(null);
+      if (convIndex + 1 < payload.questions.length) {
+        setConvIndex((i) => i + 1);
+      } else {
+        setStep(2);
+      }
+    } finally {
+      setConvChecking(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#F4F2F0] text-[#0C0A08] flex flex-col">
+    <div className="min-h-screen br-app-bg text-[#171b3c] flex flex-col">
       {/* Simple Client Header */}
-      <header className="bg-white border-b border-[#D2CECB] px-4 sm:px-8 h-16 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-white/60 backdrop-blur-xl border-b border-white/85 shadow-[0_4px_20px_rgba(76,91,150,0.04)] px-4 sm:px-8 h-16 flex items-center justify-between">
         <BrandLogo />
-        <div className="flex items-center gap-2 text-[12px] text-[#6D6C6B]">
-          <Lock className="h-3.5 w-3.5 text-[#18A957]" />
-          <span>Private Project Onboarding</span>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 rounded-xl border border-[#d6dbf3] bg-white/75 px-2.5 py-1">
+            <Languages className="h-3.5 w-3.5 text-[#7769d8]" />
+            <label htmlFor="portal-language-select" className="sr-only">
+              {tPortal.languageLabel}
+            </label>
+            <select
+              id="portal-language-select"
+              value={preferredLanguage}
+              onChange={(e) => setPreferredLanguage(e.target.value as SupportedLanguage)}
+              className="bg-transparent text-[12.5px] font-medium text-[#171b3c] focus:outline-none cursor-pointer"
+            >
+              {SUPPORTED_LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 text-[12px] text-[#66708f]">
+            <Lock className="h-3.5 w-3.5 text-[#18A957]" />
+            <span>Private Project Onboarding</span>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 px-4 py-8 sm:py-10 max-w-3xl w-full mx-auto space-y-6">
+      <main
+        className={`flex-1 px-4 py-8 sm:py-10 w-full mx-auto space-y-6 ${
+          blueprintPayload && step === 4 ? 'max-w-6xl' : 'max-w-3xl'
+        }`}
+      >
         {loadingMeta ? (
           <Card padding="lg" className="text-center py-14 space-y-3">
-            <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#0C0A08]" />
-            <p className="text-[14px] text-[#6D6C6B]">Loading your project onboarding portal...</p>
+            <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#7769d8]" />
+            <p className="text-[14px] text-[#66708f]">Loading your project onboarding portal...</p>
           </Card>
         ) : fatalError || !meta ? (
           <Card padding="lg" className="text-center py-12 space-y-3">
             <AlertTriangle className="h-8 w-8 text-[#D9534F] mx-auto" />
-            <h1 className="text-[20px] font-semibold text-[#0C0A08]">Invitation Unavailable</h1>
-            <p className="text-[14px] text-[#6D6C6B] max-w-md mx-auto">
+            <h1 className="text-[20px] font-semibold text-[#171b3c]">Invitation Unavailable</h1>
+            <p className="text-[14px] text-[#66708f] max-w-md mx-auto">
               {fatalError || 'This invitation link is no longer valid.'}
             </p>
           </Card>
@@ -302,13 +507,13 @@ export function ClientPortalPage() {
             <div className="h-12 w-12 rounded-full bg-[#EAF7F0] text-[#18A957] flex items-center justify-center mx-auto">
               <CheckCircle2 className="h-6 w-6" />
             </div>
-            <h1 className="text-[24px] font-semibold text-[#0C0A08]">
+            <h1 className="text-[24px] font-semibold text-[#171b3c]">
               Thank you, {meta.clientName}!
             </h1>
-            <p className="text-[14.5px] text-[#4B4947] max-w-lg mx-auto leading-relaxed">
+            <p className="text-[14.5px] text-[#414b70] max-w-lg mx-auto leading-relaxed">
               {submittedResult.message}
             </p>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px] text-[#0C0A08]">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#eef1ff] border border-[#d6dbf3] text-[13px] text-[#171b3c]">
               <span>Project: <strong>{submittedResult.projectName}</strong></span>
               <span>·</span>
               <span>{submittedResult.answeredQuestions} questions recorded</span>
@@ -318,7 +523,7 @@ export function ClientPortalPage() {
                 <div className="text-[13px] font-semibold text-[#9E6814]">
                   Scope & Timeline Notes Shared With Your Team:
                 </div>
-                <ul className="text-[12.5px] text-[#4B4947] list-disc pl-5 space-y-1">
+                <ul className="text-[12.5px] text-[#414b70] list-disc pl-5 space-y-1">
                   {submittedResult.mismatchWarnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -331,50 +536,50 @@ export function ClientPortalPage() {
           <Card padding="lg" className="space-y-5 max-w-lg mx-auto">
             <div className="space-y-1.5">
               <Badge tone="lime">Project Clarification</Badge>
-              <h1 className="text-[24px] font-semibold text-[#0C0A08]">{meta.projectName}</h1>
-              <p className="text-[13.5px] text-[#6D6C6B]">
-                Prepared for <strong className="text-[#0C0A08]">{meta.clientName}</strong>
+              <h1 className="text-[24px] font-semibold text-[#171b3c]">{meta.projectName}</h1>
+              <p className="text-[13.5px] text-[#66708f]">
+                Prepared for <strong className="text-[#171b3c]">{meta.clientName}</strong>
               </p>
             </div>
 
-            <div className="rounded-lg bg-[#F4F2F0] border border-[#D2CECB] p-3.5 text-[13.5px] text-[#3F3E3C]">
+            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#d6dbf3] p-3.5 text-[13.5px] text-[#414b70]">
               {meta.projectSummaryForClient}
             </div>
 
             {meta.status === 'used' && (
-              <div className="rounded-lg bg-[#EAF7F0] border border-[#BCE6CE] p-3 text-[13px] text-[#117A40]">
+              <div className="rounded-xl bg-[#EAF7F0] border border-[#BCE6CE] p-3 text-[13px] text-[#117A40]">
                 This one-time invitation has already been completed and submitted. Contact your developer if you need a new invitation link.
               </div>
             )}
 
             {verifyError && (
-              <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
+              <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
                 {verifyError}
               </div>
             )}
 
             <form onSubmit={handleVerify} className="space-y-4">
               <div>
-                <label className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1.5">
+                <label className="block text-[12.5px] font-semibold text-[#171b3c] mb-1.5">
                   6-Character Access Code
                 </label>
                 <div className="relative">
-                  <KeyRound className="h-4 w-4 text-[#6D6C6B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <KeyRound className="h-4 w-4 text-[#7769d8] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={accessCode}
                     onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
                     placeholder="e.g., A7K9P2"
-                    className="w-full h-11 pl-10 pr-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] font-mono text-[15px] tracking-widest uppercase focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                    className="w-full h-11 pl-10 pr-3 rounded-xl bg-white/80 border border-[#d6dbf3] font-mono text-[15px] tracking-widest uppercase text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     required
                   />
                 </div>
               </div>
 
               {meta.requireEmailOtp && !meta.otpVerified && (
-                <div className="rounded-xl border border-[#D2CECB] p-4 space-y-3 bg-[#FAF9F7]">
+                <div className="rounded-xl border border-[#d6dbf3] p-4 space-y-3 bg-[#f4f6ff]/80">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-[13px] font-semibold text-[#0C0A08] flex items-center gap-1.5">
+                    <div className="text-[13px] font-semibold text-[#171b3c] flex items-center gap-1.5">
                       <MailCheck className="h-4 w-4 text-[#18A957]" />
                       Email Verification ({meta.maskedEmail})
                     </div>
@@ -387,7 +592,7 @@ export function ClientPortalPage() {
                     <p className="text-[12px] text-[#117A40]">{otpNotice}</p>
                   )}
                   {simulatedOtp && (
-                    <div className="rounded-md bg-[#E4F222] text-[#0C0A08] px-3 py-1.5 text-[12px] font-medium">
+                    <div className="rounded-lg bg-[#7769d8] text-white px-3 py-1.5 text-[12px] font-medium">
                       Demo Email OTP Preview: <strong className="font-mono">{simulatedOtp}</strong>
                     </div>
                   )}
@@ -397,7 +602,7 @@ export function ClientPortalPage() {
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value)}
                     placeholder="Enter 6-digit email verification code"
-                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] font-mono text-[14px]"
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#d6dbf3] font-mono text-[14px] text-[#171b3c] focus:outline-none focus:border-[#7769d8]"
                   />
                 </div>
               )}
@@ -421,33 +626,44 @@ export function ClientPortalPage() {
             <Card padding="md" className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-[20px] font-semibold text-[#0C0A08]">
+                  <h1 className="text-[20px] font-semibold text-[#171b3c]">
                     {payload.projectName}
                   </h1>
-                  <p className="text-[13px] text-[#6D6C6B]">
+                  <p className="text-[13px] text-[#66708f]">
                     {payload.projectSummary}
                   </p>
                 </div>
-                <Badge tone="dark">Step {step} of 4</Badge>
+                <Badge tone="dark">
+                  Step {step} of {blueprintPayload ? 5 : 4}
+                </Badge>
               </div>
 
-              <div className="grid grid-cols-4 gap-2 pt-1">
-                {[
-                  { n: 1 as const, label: '1. Questions' },
-                  { n: 2 as const, label: '2. Priorities' },
-                  { n: 3 as const, label: '3. Budget & Time' },
-                  { n: 4 as const, label: '4. Review' },
-                ].map((s) => (
+              <div className={`grid gap-2 pt-1 ${blueprintPayload ? 'grid-cols-5' : 'grid-cols-4'}`}>
+                {(blueprintPayload
+                  ? [
+                      { n: 1 as const, label: tPortal.stepQuestions },
+                      { n: 2 as const, label: tPortal.stepPriorities },
+                      { n: 3 as const, label: tPortal.stepBudget },
+                      { n: 4 as const, label: tPortal.stepBlueprint },
+                      { n: 5 as const, label: `5. ${tPortal.stepReview}` },
+                    ]
+                  : [
+                      { n: 1 as const, label: tPortal.stepQuestions },
+                      { n: 2 as const, label: tPortal.stepPriorities },
+                      { n: 3 as const, label: tPortal.stepBudget },
+                      { n: 4 as const, label: `4. ${tPortal.stepReview}` },
+                    ]
+                ).map((s) => (
                   <button
                     key={s.n}
                     type="button"
                     onClick={() => setStep(s.n)}
-                    className={`py-2 px-2 rounded-lg text-[12px] font-semibold text-center transition-colors cursor-pointer ${
+                    className={`py-2 px-2 rounded-xl text-[12px] font-semibold text-center transition-all cursor-pointer ${
                       step === s.n
-                        ? 'bg-[#1A1919] text-[#E4F222]'
+                        ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_4px_12px_rgba(81,72,169,0.22)]'
                         : step > s.n
-                        ? 'bg-[#EAF7F0] text-[#117A40]'
-                        : 'bg-[#F4F2F0] text-[#6D6C6B]'
+                        ? 'bg-[#EAF7F0] text-[#117A40] border border-[#BCE6CE]'
+                        : 'bg-white/65 border border-[#e6e9f7] text-[#66708f] hover:bg-white'
                     }`}
                   >
                     {s.label}
@@ -456,10 +672,401 @@ export function ClientPortalPage() {
               </div>
             </Card>
 
-            {/* Step 1: Questions */}
+            {/* Step 1: Questions (Standard Mode OR Conversational Mode) */}
             {step === 1 && (
               <div className="space-y-4">
-                {payload.questions.map((q, idx) => {
+                {/* Invited Scheduled Meetings (Client joins without Google sign-in!) */}
+                {payload.scheduledMeetings && payload.scheduledMeetings.length > 0 && (
+                  <Card padding="md" className="space-y-3 border-[#7769d8]/35 bg-white/85">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[14px] font-semibold text-[#171b3c]">
+                        <Video className="h-4 w-4 text-[#7769d8]" />
+                        <span>Scheduled Project Meetings ({payload.scheduledMeetings.length})</span>
+                      </div>
+                      <Badge tone="neutral">No Google Account Required to Join</Badge>
+                    </div>
+                    <div className="space-y-2">
+                      {payload.scheduledMeetings.map((mtg) => (
+                        <div
+                          key={mtg.id}
+                          className="rounded-xl bg-[#f4f6ff]/80 border border-[#d6dbf3] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="font-semibold text-[13.5px] text-[#171b3c]">{mtg.title}</div>
+                            <div className="text-[12px] text-[#66708f] flex items-center gap-1.5 mt-0.5">
+                              <Calendar className="h-3 w-3 text-[#7769d8]" />
+                              <span>
+                                {new Date(mtg.startTime).toLocaleString()} ({mtg.durationMinutes} min · {mtg.timezone})
+                              </span>
+                            </div>
+                          </div>
+                          {mtg.meetUrl ? (
+                            <a
+                              href={mtg.meetUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#171b3c] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#242a58] shrink-0"
+                            >
+                              <Video className="h-3.5 w-3.5 text-[#b5aeff]" />
+                              <span>Join Google Meet</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : (
+                            <Badge tone="neutral">Meet link provisioning</Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+
+                {/* Returning Client Preferences Confirmation */}
+                {payload.returningClientMemories && payload.returningClientMemories.length > 0 && (
+                  <Card padding="md" className="space-y-3 border-[#7769d8]/35 bg-white/85">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[14px] font-semibold text-[#171b3c]">
+                        <BookmarkCheck className="h-4 w-4 text-[#7769d8]" />
+                        <span>Welcome Back — Confirm Saved Preferences for This Project</span>
+                      </div>
+                      <Badge tone="warning">Your Approval Needed</Badge>
+                    </div>
+                    <p className="text-[12.5px] text-[#66708f]">
+                      We saved these preferences from earlier projects with you. Choose which ones should apply here:
+                    </p>
+                    <div className="space-y-2.5">
+                      {payload.returningClientMemories.map((app) => {
+                        const chosen = memoryChoices[app.id]?.decision;
+                        return (
+                          <div
+                            key={app.id}
+                            className="rounded-xl bg-[#f4f6ff]/75 border border-[#d6dbf3] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          >
+                            <div className="space-y-1">
+                              <div className="font-semibold text-[13.5px] text-[#171b3c]">
+                                {app.memory.title}
+                              </div>
+                              <div className="text-[12px] text-[#414b70]">
+                                Previously confirmed quote: &ldquo;{app.memory.sourceEvidence}&rdquo;
+                              </div>
+                              {app.conflictNote && (
+                                <div className="text-[11.5px] text-[#9E6814] font-medium">
+                                  {app.conflictNote}
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMemoryChoices((prev) => ({
+                                    ...prev,
+                                    [app.id]: {
+                                      decision: 'applied',
+                                      overrideValue: app.projectOverrideValue,
+                                    },
+                                  }))
+                                }
+                                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold cursor-pointer border ${
+                                  chosen === 'applied'
+                                    ? 'bg-[#171b3c] text-white border-[#171b3c]'
+                                    : 'bg-white text-[#171b3c] border-[#d6dbf3] hover:bg-[#eef1ff]'
+                                }`}
+                              >
+                                {app.projectOverrideValue
+                                  ? `Use ${app.projectOverrideValue} Here`
+                                  : 'Reuse'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMemoryChoices((prev) => ({
+                                    ...prev,
+                                    [app.id]: { decision: 'declined' },
+                                  }))
+                                }
+                                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold cursor-pointer border ${
+                                  chosen === 'declined'
+                                    ? 'bg-[#FBEEED] text-[#A83834] border-[#F2C6C4]'
+                                    : 'bg-white text-[#66708f] border-[#d6dbf3] hover:bg-white'
+                                }`}
+                              >
+                                Skip
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                )}
+
+                <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[12.5px] text-[#414b70]">
+                    <MessageSquare className="h-4 w-4 text-[#7769d8]" />
+                    <span>{tPortal.modeLabel}:</span>
+                    <div className="inline-flex rounded-xl border border-[#d6dbf3] bg-white/80 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConversationalMode(false);
+                          setConvFollowUp(null);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[12px] font-medium cursor-pointer transition-colors ${
+                          !conversationalMode ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white' : 'text-[#414b70]'
+                        }`}
+                      >
+                        {tPortal.modeStandard}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConversationalMode(true);
+                          setConvFollowUp(null);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[12px] font-medium cursor-pointer transition-colors ${
+                          conversationalMode ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white' : 'text-[#414b70]'
+                        }`}
+                      >
+                        {tPortal.modeConversational}
+                      </button>
+                    </div>
+                  </div>
+                  <span className="text-[11.5px] text-[#66708f]">
+                    {Object.values(responses).filter(
+                      (r) =>
+                        r.selectedOptions.length > 0 ||
+                        Boolean(r.textAnswer?.trim()) ||
+                        Boolean(r.originalTranscript?.trim())
+                    ).length}{' '}
+                    / {payload.questions.length} answered
+                  </span>
+                </Card>
+
+                {conversationalMode && payload.questions.length > 0 ? (
+                  (() => {
+                    const safeIdx = Math.min(convIndex, payload.questions.length - 1);
+                    const q = payload.questions[safeIdx];
+                    const ans = responses[q.id] ?? {
+                      questionId: q.id,
+                      selectedOptions: [],
+                      otherText: '',
+                      textAnswer: '',
+                    };
+                    const hasOtherSelected = ans.selectedOptions.includes('Other');
+
+                    return (
+                      <Card key={q.id} padding="lg" className="space-y-4 !border-[#7769d8]/40">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Badge tone="lime">
+                              {tPortal.conversationalProgress} {safeIdx + 1} / {payload.questions.length}
+                            </Badge>
+                            <Badge tone="neutral">{q.category.replace('_', ' ')}</Badge>
+                          </div>
+                          <span className="text-[12px] text-[#66708f]">{tPortal.conversationalIntro}</span>
+                        </div>
+
+                        <div className="w-full h-1.5 rounded-full bg-[#e6e9f8] overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#7769d8] to-[#98a9f5] transition-all"
+                            style={{ width: `${Math.round(((safeIdx + 1) / payload.questions.length) * 100)}%` }}
+                          />
+                        </div>
+
+                        <h2 className="text-[18px] font-semibold text-[#171b3c] leading-snug">
+                          {q.prompt}
+                        </h2>
+                        {q.helperText && (
+                          <p className="text-[13px] text-[#66708f]">{q.helperText}</p>
+                        )}
+
+                        {q.options.length > 0 && (
+                          <div className="space-y-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {q.options.map((opt) => {
+                                const selected = ans.selectedOptions.includes(opt.value);
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => toggleOption(q.id, q.questionType, opt.value)}
+                                    className={`br-glass-btn text-left px-3.5 py-2.5 rounded-xl border text-[13.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                                      selected
+                                        ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white border-white/25 font-medium shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
+                                        : opt.isSpecial
+                                        ? 'bg-[#f4f6ff]/70 text-[#414b70] border-dashed border-[#c9d1ee] hover:bg-white'
+                                        : 'bg-white/75 text-[#171b3c] border-[#d6dbf3] hover:bg-white'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    {selected && <Check className="h-4 w-4 text-[#c5beff] shrink-0" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {hasOtherSelected && (
+                              <input
+                                type="text"
+                                value={ans.otherText ?? ''}
+                                onChange={(e) =>
+                                  setResponses((prev) => ({
+                                    ...prev,
+                                    [q.id]: { ...ans, otherText: e.target.value },
+                                  }))
+                                }
+                                placeholder="Please specify briefly..."
+                                className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        <VoiceRecorderControl
+                          preferredLanguage={preferredLanguage}
+                          originalTranscript={ans.originalTranscript ?? ans.textAnswer ?? ''}
+                          englishTranslation={ans.englishTranslation ?? ans.textAnswer ?? ''}
+                          detectedLanguage={ans.detectedLanguage}
+                          transcriptConfidence={ans.transcriptConfidence}
+                          confidenceReason={voiceReasons[q.id]}
+                          extractedSummary={ans.voiceExtractedRequirement}
+                          placeholder={tPortal.optionalAnswerHint}
+                          onTranscribeAudio={async ({ audioBase64, mimeType, durationSeconds }) => {
+                            const res = await transcribeClientVoiceAnswerApi(token, {
+                              accessCode: accessCode.trim().toUpperCase(),
+                              otpCode: otpCode.trim() || undefined,
+                              questionId: q.id,
+                              questionText: q.prompt,
+                              questionOptions: q.options.map((o) => o.label),
+                              audioBase64,
+                              mimeType,
+                              durationSeconds,
+                              preferredLanguage,
+                            });
+                            handleVoiceResultForQuestion(q.id, res, false);
+                            return {
+                              originalTranscript: res.originalTranscript,
+                              englishTranslation: res.englishTranslation,
+                              detectedLanguage: res.detectedLanguage,
+                              transcriptConfidence: res.transcriptConfidence,
+                              confidenceReason: res.confidenceReason,
+                              extractedSummary: res.extractedRequirement,
+                              matchedOptions: res.matchedOptions,
+                              userEditedTranscript: false,
+                            };
+                          }}
+                          onAnalyzeText={async (transcriptOverride, englishTranslationOverride) => {
+                            const res = await transcribeClientVoiceAnswerApi(token, {
+                              accessCode: accessCode.trim().toUpperCase(),
+                              otpCode: otpCode.trim() || undefined,
+                              questionId: q.id,
+                              questionText: q.prompt,
+                              questionOptions: q.options.map((o) => o.label),
+                              transcriptOverride,
+                              englishTranslationOverride,
+                              preferredLanguage,
+                            });
+                            handleVoiceResultForQuestion(q.id, res, true);
+                            return {
+                              originalTranscript: res.originalTranscript,
+                              englishTranslation: res.englishTranslation,
+                              detectedLanguage: res.detectedLanguage,
+                              transcriptConfidence: res.transcriptConfidence,
+                              confidenceReason: res.confidenceReason,
+                              extractedSummary: res.extractedRequirement,
+                              matchedOptions: res.matchedOptions,
+                              userEditedTranscript: true,
+                            };
+                          }}
+                          onChangeTranscript={({ originalTranscript, englishTranslation, userEditedTranscript }) => {
+                            setResponses((prev) => ({
+                              ...prev,
+                              [q.id]: {
+                                ...ans,
+                                textAnswer: englishTranslation || originalTranscript,
+                                originalTranscript,
+                                englishTranslation,
+                                inputMode: ans.selectedOptions.length > 0 ? 'mixed' : ans.inputMode ?? 'text',
+                                userEditedTranscript,
+                              },
+                            }));
+                          }}
+                        />
+
+                        {convFollowUp && convFollowUp.needsFollowUp && (
+                          <div className="rounded-xl border border-[#F4D9AC] bg-[#FDF5E8] p-3.5 space-y-2">
+                            <div className="text-[12px] font-semibold uppercase tracking-wide text-[#9E6814]">
+                              {tPortal.followUpPromptTitle}
+                            </div>
+                            <p className="text-[13.5px] font-medium text-[#171b3c]">
+                              {convFollowUp.followUpQuestion}
+                            </p>
+                            {convFollowUp.followUpWhy && (
+                              <p className="text-[12px] text-[#66708f]">{convFollowUp.followUpWhy}</p>
+                            )}
+                            {convFollowUp.followUpChoices.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {convFollowUp.followUpChoices.map((ch) => (
+                                  <button
+                                    key={ch}
+                                    type="button"
+                                    onClick={() => toggleOption(q.id, q.questionType, ch)}
+                                    className="px-2.5 py-1 rounded-lg border border-[#d6dbf3] bg-white text-[12px] text-[#171b3c] hover:bg-[#26264f] hover:text-white cursor-pointer"
+                                  >
+                                    {ch}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e6e9f7]">
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={safeIdx === 0}
+                              onClick={() => {
+                                setConvFollowUp(null);
+                                setConvIndex((i) => Math.max(0, i - 1));
+                              }}
+                            >
+                              {tPortal.previousStep}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setConvFollowUp(null);
+                                if (safeIdx + 1 < payload.questions.length) {
+                                  setConvIndex((i) => i + 1);
+                                } else {
+                                  setStep(2);
+                                }
+                              }}
+                            >
+                              {tPortal.skipQuestion}
+                            </Button>
+                          </div>
+
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={convChecking}
+                            rightIcon={<ArrowRight className="h-4 w-4" />}
+                            onClick={() => void handleConversationalNext(q.id)}
+                          >
+                            {convChecking ? 'Checking...' : tPortal.acceptAndNext}
+                          </Button>
+                        </div>
+                      </Card>
+                    );
+                  })()
+                ) : (
+                  payload.questions.map((q, idx) => {
                   const ans = responses[q.id] ?? {
                     questionId: q.id,
                     selectedOptions: [],
@@ -472,32 +1079,19 @@ export function ClientPortalPage() {
                     <Card key={q.id} padding="lg" className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <Badge tone="neutral">{q.category.replace('_', ' ')}</Badge>
-                        <span className="text-[12px] text-[#6D6C6B]">
+                        <span className="text-[12px] text-[#66708f]">
                           Question {idx + 1} of {payload.questions.length}
                         </span>
                       </div>
 
-                      <h2 className="text-[16.5px] font-semibold text-[#0C0A08] leading-snug">
+                      <h2 className="text-[16.5px] font-semibold text-[#171b3c] leading-snug">
                         {q.prompt}
                       </h2>
                       {q.helperText && (
-                        <p className="text-[13px] text-[#6D6C6B]">{q.helperText}</p>
+                        <p className="text-[13px] text-[#66708f]">{q.helperText}</p>
                       )}
 
-                      {q.questionType === 'text' ? (
-                        <textarea
-                          rows={3}
-                          value={ans.textAnswer ?? ''}
-                          onChange={(e) =>
-                            setResponses((prev) => ({
-                              ...prev,
-                              [q.id]: { ...ans, textAnswer: e.target.value },
-                            }))
-                          }
-                          placeholder="Optional short notes..."
-                          className="w-full p-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] focus:outline-none focus:bg-white focus:border-[#1A1919]"
-                        />
-                      ) : (
+                      {q.questionType !== 'text' && (
                         <div className="space-y-2.5">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {q.options.map((opt) => {
@@ -507,16 +1101,16 @@ export function ClientPortalPage() {
                                   key={opt.id}
                                   type="button"
                                   onClick={() => toggleOption(q.id, q.questionType, opt.value)}
-                                  className={`text-left px-3.5 py-2.5 rounded-lg border text-[13.5px] transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                  className={`br-glass-btn text-left px-3.5 py-2.5 rounded-xl border text-[13.5px] flex items-center justify-between gap-2 cursor-pointer ${
                                     selected
-                                      ? 'bg-[#1A1919] text-white border-[#1A1919] font-medium'
+                                      ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white border-white/25 font-medium shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
                                       : opt.isSpecial
-                                      ? 'bg-[#FAF9F7] text-[#4B4947] border-dashed border-[#D2CECB] hover:bg-[#EEECE8]'
-                                      : 'bg-white text-[#0C0A08] border-[#D2CECB] hover:bg-[#F4F2F0]'
+                                      ? 'bg-[#f4f6ff]/70 text-[#414b70] border-dashed border-[#c9d1ee] hover:bg-white'
+                                      : 'bg-white/75 text-[#171b3c] border-[#d6dbf3] hover:bg-white'
                                   }`}
                                 >
                                   <span>{opt.label}</span>
-                                  {selected && <Check className="h-4 w-4 text-[#E4F222] shrink-0" />}
+                                  {selected && <Check className="h-4 w-4 text-[#c5beff] shrink-0" />}
                                 </button>
                               );
                             })}
@@ -533,25 +1127,98 @@ export function ClientPortalPage() {
                                 }))
                               }
                               placeholder="Please specify briefly..."
-                              className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px]"
+                              className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                             />
                           )}
                         </div>
                       )}
+
+                      <VoiceRecorderControl
+                        compact
+                        preferredLanguage={preferredLanguage}
+                        originalTranscript={ans.originalTranscript ?? ans.textAnswer ?? ''}
+                        englishTranslation={ans.englishTranslation ?? ans.textAnswer ?? ''}
+                        detectedLanguage={ans.detectedLanguage}
+                        transcriptConfidence={ans.transcriptConfidence}
+                        confidenceReason={voiceReasons[q.id]}
+                        extractedSummary={ans.voiceExtractedRequirement}
+                        placeholder={tPortal.optionalAnswerHint}
+                        onTranscribeAudio={async ({ audioBase64, mimeType, durationSeconds }) => {
+                          const res = await transcribeClientVoiceAnswerApi(token, {
+                            accessCode: accessCode.trim().toUpperCase(),
+                            otpCode: otpCode.trim() || undefined,
+                            questionId: q.id,
+                            questionText: q.prompt,
+                            questionOptions: q.options.map((o) => o.label),
+                            audioBase64,
+                            mimeType,
+                            durationSeconds,
+                            preferredLanguage,
+                          });
+                          handleVoiceResultForQuestion(q.id, res, false);
+                          return {
+                            originalTranscript: res.originalTranscript,
+                            englishTranslation: res.englishTranslation,
+                            detectedLanguage: res.detectedLanguage,
+                            transcriptConfidence: res.transcriptConfidence,
+                            confidenceReason: res.confidenceReason,
+                            extractedSummary: res.extractedRequirement,
+                            matchedOptions: res.matchedOptions,
+                            userEditedTranscript: false,
+                          };
+                        }}
+                        onAnalyzeText={async (transcriptOverride, englishTranslationOverride) => {
+                          const res = await transcribeClientVoiceAnswerApi(token, {
+                            accessCode: accessCode.trim().toUpperCase(),
+                            otpCode: otpCode.trim() || undefined,
+                            questionId: q.id,
+                            questionText: q.prompt,
+                            questionOptions: q.options.map((o) => o.label),
+                            transcriptOverride,
+                            englishTranslationOverride,
+                            preferredLanguage,
+                          });
+                          handleVoiceResultForQuestion(q.id, res, true);
+                          return {
+                            originalTranscript: res.originalTranscript,
+                            englishTranslation: res.englishTranslation,
+                            detectedLanguage: res.detectedLanguage,
+                            transcriptConfidence: res.transcriptConfidence,
+                            confidenceReason: res.confidenceReason,
+                            extractedSummary: res.extractedRequirement,
+                            matchedOptions: res.matchedOptions,
+                            userEditedTranscript: true,
+                          };
+                        }}
+                        onChangeTranscript={({ originalTranscript, englishTranslation, userEditedTranscript }) => {
+                          setResponses((prev) => ({
+                            ...prev,
+                            [q.id]: {
+                              ...ans,
+                              textAnswer: englishTranslation || originalTranscript,
+                              originalTranscript,
+                              englishTranslation,
+                              inputMode: ans.selectedOptions.length > 0 ? 'mixed' : ans.inputMode ?? 'text',
+                              userEditedTranscript,
+                            },
+                          }));
+                        }}
+                      />
                     </Card>
                   );
-                })}
+                  })
+                )}
               </div>
             )}
 
             {/* Step 2: Feature Priorities */}
             {step === 2 && (
               <div className="space-y-4">
-                <Card padding="md" className="bg-[#FAF9F7]">
-                  <h2 className="text-[16px] font-semibold text-[#0C0A08]">
+                <Card padding="md">
+                  <h2 className="text-[16px] font-semibold text-[#171b3c]">
                     Select Feature Priorities
                   </h2>
-                  <p className="text-[13px] text-[#6D6C6B] mt-0.5">
+                  <p className="text-[13px] text-[#66708f] mt-0.5">
                     Tap how important each proposed feature is for your initial launch.
                   </p>
                 </Card>
@@ -561,19 +1228,19 @@ export function ClientPortalPage() {
                   return (
                     <Card key={fp.id} padding="md" className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-[15.5px] font-semibold text-[#0C0A08]">
+                        <h3 className="text-[15.5px] font-semibold text-[#171b3c]">
                           {fp.featureTitle}
                         </h3>
                         {fp.origin === 'ai_suggested' && (
                           <Badge tone="neutral">
                             <span className="flex items-center gap-1">
-                              <Sparkles className="h-3 w-3" />
+                              <Sparkles className="h-3 w-3 text-[#7769d8]" />
                               Suggested Add-On
                             </span>
                           </Badge>
                         )}
                       </div>
-                      <p className="text-[13px] text-[#6D6C6B]">{fp.featureDescription}</p>
+                      <p className="text-[13px] text-[#66708f]">{fp.featureDescription}</p>
 
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         {PRIORITY_OPTIONS.map((opt) => {
@@ -585,16 +1252,16 @@ export function ClientPortalPage() {
                               onClick={() =>
                                 setPriorities((prev) => ({ ...prev, [fp.id]: opt.value }))
                               }
-                              className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                              className={`br-glass-btn p-2.5 rounded-xl border text-left cursor-pointer ${
                                 active
-                                  ? 'bg-[#1A1919] text-white border-[#1A1919]'
-                                  : 'bg-[#F4F2F0] text-[#0C0A08] border-[#D2CECB] hover:bg-[#EEECE8]'
+                                  ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white border-white/25 shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
+                                  : 'bg-white/75 text-[#171b3c] border-[#d6dbf3] hover:bg-white'
                               }`}
                             >
                               <div className="text-[12.5px] font-semibold">{opt.label}</div>
                               <div
                                 className={`text-[10.5px] mt-0.5 ${
-                                  active ? 'text-[#E4F222]' : 'text-[#6D6C6B]'
+                                  active ? 'text-[#c5beff]' : 'text-[#66708f]'
                                 }`}
                               >
                                 {opt.hint}
@@ -609,7 +1276,7 @@ export function ClientPortalPage() {
 
                 {/* Add custom feature */}
                 <Card padding="md" className="space-y-3 border-dashed">
-                  <div className="text-[14px] font-semibold text-[#0C0A08]">
+                  <div className="text-[14px] font-semibold text-[#171b3c]">
                     Anything missing from this feature list? (Optional)
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -618,14 +1285,14 @@ export function ClientPortalPage() {
                       value={newFeatureTitle}
                       onChange={(e) => setNewFeatureTitle(e.target.value)}
                       placeholder="Feature name"
-                      className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                      className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     />
                     <input
                       type="text"
                       value={newFeatureDesc}
                       onChange={(e) => setNewFeatureDesc(e.target.value)}
                       placeholder="Short description (optional)"
-                      className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                      className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     />
                   </div>
                   <Button
@@ -654,16 +1321,16 @@ export function ClientPortalPage() {
             {step === 3 && (
               <Card padding="lg" className="space-y-5">
                 <div>
-                  <h2 className="text-[17px] font-semibold text-[#0C0A08]">
+                  <h2 className="text-[17px] font-semibold text-[#171b3c]">
                     Budget & Launch Preferences
                   </h2>
-                  <p className="text-[13px] text-[#6D6C6B] mt-0.5">
+                  <p className="text-[13px] text-[#66708f] mt-0.5">
                     Helps us align scope and phasing cleanly with your timeline and budget goals.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#0C0A08] mb-2">
+                  <label className="block text-[13px] font-semibold text-[#171b3c] mb-2">
                     1. Approximate Total Budget
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -672,10 +1339,10 @@ export function ClientPortalPage() {
                         key={range}
                         type="button"
                         onClick={() => setBudget((b) => ({ ...b, approximateBudget: range }))}
-                        className={`p-2.5 rounded-lg border text-[13px] font-medium cursor-pointer ${
+                        className={`br-glass-btn p-2.5 rounded-xl border text-[13px] font-medium cursor-pointer ${
                           budget.approximateBudget === range
-                            ? 'bg-[#1A1919] text-white border-[#1A1919]'
-                            : 'bg-[#F4F2F0] text-[#0C0A08] border-[#D2CECB]'
+                            ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white border-white/25 shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
+                            : 'bg-white/75 text-[#171b3c] border-[#d6dbf3] hover:bg-white'
                         }`}
                       >
                         {range}
@@ -686,7 +1353,7 @@ export function ClientPortalPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#0C0A08] mb-1.5">
+                    <label className="block text-[13px] font-semibold text-[#171b3c] mb-1.5">
                       2. Budget Flexibility
                     </label>
                     <select
@@ -697,7 +1364,7 @@ export function ClientPortalPage() {
                           budgetFlexibility: e.target.value as BudgetFlexibility,
                         }))
                       }
-                      className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                      className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     >
                       <option value="strict">Strict (Fixed cap)</option>
                       <option value="somewhat_flexible">Somewhat flexible for key features</option>
@@ -707,7 +1374,7 @@ export function ClientPortalPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#0C0A08] mb-1.5">
+                    <label className="block text-[13px] font-semibold text-[#171b3c] mb-1.5">
                       3. Preferred Delivery Timeline
                     </label>
                     <select
@@ -715,7 +1382,7 @@ export function ClientPortalPage() {
                       onChange={(e) =>
                         setBudget((b) => ({ ...b, preferredTimeline: e.target.value }))
                       }
-                      className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                      className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     >
                       {TIMELINE_OPTIONS.map((t) => (
                         <option key={t} value={t}>
@@ -728,7 +1395,7 @@ export function ClientPortalPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#0C0A08] mb-1.5">
+                    <label className="block text-[13px] font-semibold text-[#171b3c] mb-1.5">
                       4. Do you prefer a smaller first release (v1 + v2)?
                     </label>
                     <select
@@ -739,7 +1406,7 @@ export function ClientPortalPage() {
                           willingToPhase: e.target.value as PhasingWillingness,
                         }))
                       }
-                      className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                      className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     >
                       <option value="yes">Yes — launch a smaller core v1 first</option>
                       <option value="open_to_it">Open to recommendations</option>
@@ -749,7 +1416,7 @@ export function ClientPortalPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#0C0A08] mb-1.5">
+                    <label className="block text-[13px] font-semibold text-[#171b3c] mb-1.5">
                       5. Can advanced features be developed later?
                     </label>
                     <select
@@ -760,7 +1427,7 @@ export function ClientPortalPage() {
                           essentialOverOptional: e.target.value as PhasingWillingness,
                         }))
                       }
-                      className="w-full h-10 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                      className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                     >
                       <option value="yes">Yes — focus on essential features first</option>
                       <option value="open_to_it">Open to recommendations</option>
@@ -771,7 +1438,7 @@ export function ClientPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#0C0A08] mb-1.5">
+                  <label className="block text-[13px] font-semibold text-[#171b3c] mb-1.5">
                     Additional Notes on Budget or Timeline (Optional)
                   </label>
                   <textarea
@@ -779,34 +1446,72 @@ export function ClientPortalPage() {
                     value={budget.additionalNotes ?? ''}
                     onChange={(e) => setBudget((b) => ({ ...b, additionalNotes: e.target.value }))}
                     placeholder="Any fixed launch events, board dates, or grant deadlines?"
-                    className="w-full p-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                    className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                   />
                 </div>
               </Card>
             )}
 
-            {/* Step 4: Review & Submit */}
-            {step === 4 && (
+            {/* Step 4 (when Blueprint enabled): Interactive Visual Product Blueprint */}
+            {blueprintPayload && step === 4 && (
+              <div className="space-y-4">
+                <BlueprintPrototypeViewer
+                  projectName={blueprintPayload.projectName}
+                  blueprint={blueprintPayload}
+                  viewerRole="client"
+                  clientDraftFeedback={blueprintFeedback}
+                  onClientFeedbackChange={setBlueprintFeedback}
+                />
+                {blueprintFeedback.length > 0 && (
+                  <Card padding="md" className="space-y-2">
+                    <div className="text-[13px] font-semibold text-[#171b3c]">
+                      Your Recorded Blueprint Feedback ({blueprintFeedback.length})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {blueprintFeedback.map((fb, idx) => (
+                        <Badge
+                          key={`${fb.targetTitle}-${idx}`}
+                          tone={
+                            fb.clientAction === 'confirm'
+                              ? 'success'
+                              : fb.clientAction === 'modify'
+                              ? 'lime'
+                              : fb.clientAction === 'reject' || fb.clientAction === 'remove_element'
+                              ? 'error'
+                              : 'dark'
+                          }
+                        >
+                          {fb.targetTitle}: {fb.clientAction.replace('_', ' ')}
+                        </Badge>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+              </div>
+            )}
+
+            {/* Final Step: Review & Submit */}
+            {((blueprintPayload && step === 5) || (!blueprintPayload && step === 4)) && (
               <Card padding="lg" className="space-y-5">
                 <div>
-                  <h2 className="text-[18px] font-semibold text-[#0C0A08]">
+                  <h2 className="text-[18px] font-semibold text-[#171b3c]">
                     Review & Submit Your Responses
                   </h2>
-                  <p className="text-[13.5px] text-[#6D6C6B] mt-0.5">
+                  <p className="text-[13.5px] text-[#66708f] mt-0.5">
                     Review your answers below before final submission. This one-time link will lock once submitted.
                   </p>
                 </div>
 
                 {submitError && (
-                  <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
+                  <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
                     {submitError}
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13px]">
-                  <div className="rounded-lg bg-[#F4F2F0] p-3.5">
-                    <div className="text-[#6D6C6B]">Questions Answered</div>
-                    <div className="text-[20px] font-semibold text-[#0C0A08] tabular-nums mt-0.5">
+                <div className={`grid grid-cols-1 gap-3 text-[13px] ${blueprintPayload ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+                  <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
+                    <div className="text-[#66708f]">Questions Answered</div>
+                    <div className="text-[20px] font-semibold text-[#171b3c] tabular-nums mt-0.5">
                       {
                         Object.values(responses).filter(
                           (r) => r.selectedOptions.length > 0 || r.textAnswer?.trim()
@@ -815,32 +1520,42 @@ export function ClientPortalPage() {
                       / {payload.questions.length}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#F4F2F0] p-3.5">
-                    <div className="text-[#6D6C6B]">Must-Have Features</div>
-                    <div className="text-[20px] font-semibold text-[#0C0A08] tabular-nums mt-0.5">
+                  <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
+                    <div className="text-[#66708f]">Must-Have Features</div>
+                    <div className="text-[20px] font-semibold text-[#171b3c] tabular-nums mt-0.5">
                       {Object.values(priorities).filter((p) => p === 'must_have').length +
                         additionalFeatures.filter((a) => a.clientPriority === 'must_have').length}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#F4F2F0] p-3.5">
-                    <div className="text-[#6D6C6B]">Budget & Timeline</div>
-                    <div className="text-[14px] font-semibold text-[#0C0A08] mt-1">
+                  {blueprintPayload && (
+                    <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
+                      <div className="text-[#66708f]">Blueprint Reviews</div>
+                      <div className="text-[20px] font-semibold text-[#171b3c] tabular-nums mt-0.5">
+                        {blueprintFeedback.length} items
+                      </div>
+                    </div>
+                  )}
+                  <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
+                    <div className="text-[#66708f]">Budget & Timeline</div>
+                    <div className="text-[14px] font-semibold text-[#171b3c] mt-1">
                       {budget.approximateBudget} · {budget.preferredTimeline}
                     </div>
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#EEECE8] border border-[#EEECE8] rounded-xl px-4">
+                <div className="divide-y divide-[#e6e9f7] border border-[#e6e9f7] rounded-xl px-4 bg-white/50">
                   {payload.questions.map((q) => {
                     const ans = responses[q.id];
                     const txt =
                       ans?.selectedOptions.join(', ') ||
+                      ans?.englishTranslation?.trim() ||
                       ans?.textAnswer?.trim() ||
+                      ans?.originalTranscript?.trim() ||
                       'Not answered';
                     return (
                       <div key={q.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[13px]">
-                        <span className="text-[#6D6C6B]">{q.prompt}</span>
-                        <span className="font-medium text-[#0C0A08] shrink-0">
+                        <span className="text-[#66708f]">{q.prompt}</span>
+                        <span className="font-medium text-[#171b3c] shrink-0">
                           {txt}
                           {ans?.otherText ? ` (${ans.otherText})` : ''}
                         </span>
@@ -863,13 +1578,13 @@ export function ClientPortalPage() {
                 variant="secondary"
                 disabled={step === 1}
                 leftIcon={<ArrowLeft className="h-4 w-4" />}
-                onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s))}
+                onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4 | 5) : s))}
               >
                 Back
               </Button>
 
               <div className="flex items-center gap-2">
-                {step < 4 && (
+                {step < (blueprintPayload ? 5 : 4) && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -880,12 +1595,12 @@ export function ClientPortalPage() {
                   </Button>
                 )}
 
-                {step < 4 ? (
+                {step < (blueprintPayload ? 5 : 4) ? (
                   <Button
                     type="button"
                     variant="primary"
                     rightIcon={<ArrowRight className="h-4 w-4" />}
-                    onClick={() => setStep((s) => ((s + 1) as 1 | 2 | 3 | 4))}
+                    onClick={() => setStep((s) => ((s + 1) as 1 | 2 | 3 | 4 | 5))}
                   >
                     Continue
                   </Button>

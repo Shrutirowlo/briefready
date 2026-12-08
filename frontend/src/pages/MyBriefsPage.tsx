@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { FolderKanban, Plus, Search, Trash2 } from 'lucide-react';
 import type { AppShellOutletContext } from '../components/layout/AppShell';
+import { HelpTip } from '../components/ui/HelpTip';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -56,9 +57,9 @@ export function MyBriefsPage() {
       {/* A. Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-semibold text-[#0C0A08] tracking-tight">My Briefs</h1>
-          <p className="text-[13.5px] text-[#6D6C6B] mt-0.5">
-            Track readiness and clarification status across all client project briefs.
+          <h1 className="text-[24px] font-semibold text-[#171b3c] tracking-tight">My Projects</h1>
+          <p className="text-[13.5px] text-[#66708f] mt-0.5">
+            See every client project, check readiness, and spot open questions before work begins.
           </p>
         </div>
         <Button
@@ -66,32 +67,38 @@ export function MyBriefsPage() {
           leftIcon={<Plus className="h-4 w-4" />}
           onClick={() => navigate('/app/new')}
         >
-          Create Brief
+          New Project
         </Button>
       </div>
 
       {/* B. Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-white border border-[#E5E2DF] px-4 py-3.5">
-          <div className="text-[12px] text-[#6D6C6B]">Total Briefs</div>
-          <div className="text-[24px] font-semibold text-[#0C0A08] tabular-nums mt-0.5">
+        <div className="rounded-2xl br-glass-card px-4 py-3.5">
+          <div className="text-[12px] text-[#66708f]">Total Projects</div>
+          <div className="text-[24px] font-semibold text-[#171b3c] tabular-nums mt-0.5">
             {summary.total}
           </div>
         </div>
-        <div className="rounded-xl bg-white border border-[#E5E2DF] px-4 py-3.5">
-          <div className="text-[12px] text-[#6D6C6B]">Ready to Build</div>
+        <div className="rounded-2xl br-glass-card px-4 py-3.5">
+          <div className="text-[12px] text-[#66708f]">Ready to Build</div>
           <div className="text-[24px] font-semibold text-[#18A957] tabular-nums mt-0.5">
             {summary.ready}
           </div>
         </div>
-        <div className="rounded-xl bg-white border border-[#E5E2DF] px-4 py-3.5">
-          <div className="text-[12px] text-[#6D6C6B]">Needs Clarification</div>
+        <div className="rounded-2xl br-glass-card px-4 py-3.5">
+          <div className="text-[12px] text-[#66708f] inline-flex items-center gap-1">
+            Needs Discussion
+            <HelpTip
+              term="Needs Discussion"
+              explanation="Projects that still have unclear details or unanswered client questions before starting work."
+            />
+          </div>
           <div className="text-[24px] font-semibold text-[#D9534F] tabular-nums mt-0.5">
             {summary.needsClarification}
           </div>
         </div>
-        <div className="rounded-xl bg-white border border-[#E5E2DF] px-4 py-3.5">
-          <div className="text-[12px] text-[#6D6C6B]">In Review</div>
+        <div className="rounded-2xl br-glass-card px-4 py-3.5">
+          <div className="text-[12px] text-[#66708f]">In Review</div>
           <div className="text-[24px] font-semibold text-[#E6A23C] tabular-nums mt-0.5">
             {summary.inReview}
           </div>
@@ -101,13 +108,13 @@ export function MyBriefsPage() {
       {/* C. Search and Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
-          <Search className="h-4 w-4 text-[#6D6C6B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="h-4 w-4 text-[#727b99] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Search by project or client..."
-            className="w-full h-9 pl-9 pr-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] placeholder:text-[#6D6C6B] focus:outline-none focus:border-[#1A1919]"
+            className="w-full h-9 pl-9 pr-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13px] text-[#171b3c] placeholder:text-[#727b99] focus:outline-none focus:bg-white focus:border-[#7769d8]"
           />
         </div>
 
@@ -116,11 +123,11 @@ export function MyBriefsPage() {
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] font-medium text-[#0C0A08] focus:outline-none focus:border-[#1A1919]"
+            className="h-9 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13px] font-medium text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
           >
             <option value="all">All Statuses</option>
             <option value="ready">Ready to Build</option>
-            <option value="needs_clarification">Needs Clarification</option>
+            <option value="needs_clarification">Needs Discussion</option>
             <option value="in_review">In Review</option>
             <option value="draft">Draft</option>
           </select>
@@ -129,7 +136,7 @@ export function MyBriefsPage() {
             aria-label="Sort briefs"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] font-medium text-[#0C0A08] focus:outline-none focus:border-[#1A1919]"
+            className="h-9 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13px] font-medium text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
           >
             <option value="updated">Recently Updated</option>
             <option value="readiness">Highest Readiness</option>
@@ -142,24 +149,24 @@ export function MyBriefsPage() {
       {items.length === 0 ? (
         <EmptyState
           icon={<FolderKanban className="h-5 w-5" />}
-          title="No project briefs match your filters"
-          description="Clear the search filter or create a new project brief."
+          title="No projects match your filters"
+          description="Try clearing your search or filters, or start a new project from client messages or meeting notes."
           action={
             <Button
               variant="lime"
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={() => navigate('/app/new')}
             >
-              Create Brief
+              New Project
             </Button>
           }
         />
       ) : (
-        <Card padding="none" className="overflow-hidden border-[#E5E2DF]">
+        <Card padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#EEECE8] bg-[#FAF9F7] text-[11.5px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
+                <tr className="border-b border-[#e6e9f7] bg-[#f4f6ff]/70 text-[11.5px] font-semibold uppercase tracking-wider text-[#66708f]">
                   <th className="py-3 px-5">Project</th>
                   <th className="py-3 px-4">Last Updated</th>
                   <th className="py-3 px-4 w-40">Brief Readiness</th>
@@ -169,7 +176,7 @@ export function MyBriefsPage() {
                   <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEECE8] text-[13.5px]">
+              <tbody className="divide-y divide-[#e6e9f7] text-[13.5px]">
                 {items.map(({ brief, scores }) => {
                   const isActive = brief.id === activeBriefId;
                   const unresolvedQuestions = brief.questions.filter(
@@ -180,7 +187,7 @@ export function MyBriefsPage() {
                     <tr
                       key={brief.id}
                       className={`transition-colors ${
-                        isActive ? 'bg-[#FAF9F5]' : 'hover:bg-[#FAF9F7]'
+                        isActive ? 'bg-[#eef1ff]/75' : 'hover:bg-white/55'
                       }`}
                     >
                       <td className="py-4 px-5">
@@ -192,24 +199,24 @@ export function MyBriefsPage() {
                           }}
                           className="text-left group cursor-pointer"
                         >
-                          <div className="font-semibold text-[#0C0A08] group-hover:underline">
+                          <div className="font-semibold text-[#171b3c] group-hover:text-[#5148a9] group-hover:underline">
                             {brief.name}
                           </div>
-                          <div className="text-[12.5px] text-[#6D6C6B] mt-0.5">
+                          <div className="text-[12.5px] text-[#66708f] mt-0.5">
                             {brief.clientName}
                           </div>
                         </button>
                       </td>
-                      <td className="py-4 px-4 text-[13px] text-[#6D6C6B] whitespace-nowrap">
+                      <td className="py-4 px-4 text-[13px] text-[#66708f] whitespace-nowrap">
                         {formatShortDate(brief.updatedAt)}
                       </td>
                       <td className="py-4 px-4">
                         <ScoreBar value={scores.readinessScore} showLabel />
                       </td>
-                      <td className="py-4 px-4 text-right tabular-nums font-medium text-[#0C0A08]">
+                      <td className="py-4 px-4 text-right tabular-nums font-medium text-[#171b3c]">
                         {scores.confirmedCount}
                       </td>
-                      <td className="py-4 px-4 text-right tabular-nums font-medium text-[#0C0A08]">
+                      <td className="py-4 px-4 text-right tabular-nums font-medium text-[#171b3c]">
                         {unresolvedQuestions}
                       </td>
                       <td className="py-4 px-4">
@@ -242,7 +249,7 @@ export function MyBriefsPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(brief.id)}
-                              className="p-1.5 rounded-md text-[#6D6C6B] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-[#66708f] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
                               aria-label={`Delete ${brief.name}`}
                             >
                               <Trash2 className="h-4 w-4" />

@@ -4,7 +4,7 @@ import type { BriefStatus, ImpactLevel, VerificationStatus } from '../../types/b
 const BRIEF_STATUS_MAP: Record<BriefStatus, { label: string; tone: 'success' | 'warning' | 'error' | 'neutral' }> = {
   ready: { label: 'Ready to Build', tone: 'success' },
   in_review: { label: 'In Review', tone: 'warning' },
-  needs_clarification: { label: 'Needs Clarification', tone: 'error' },
+  needs_clarification: { label: 'Needs Discussion', tone: 'error' },
   draft: { label: 'Draft', tone: 'neutral' },
 };
 

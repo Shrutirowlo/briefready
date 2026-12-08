@@ -38,6 +38,7 @@ export function GenerateQuestionnaireModal({
   const [clientEmail, setClientEmail] = useState('');
   const [expiresInDays, setExpiresInDays] = useState(14);
   const [requireOtp, setRequireOtp] = useState(false);
+  const [includeBlueprint, setIncludeBlueprint] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const [revokedDone, setRevokedDone] = useState(false);
@@ -75,6 +76,7 @@ export function GenerateQuestionnaireModal({
         clientEmail: clientEmail.trim() || undefined,
         expiresInDays,
         requireEmailOtp: requireOtp && Boolean(clientEmail.trim()),
+        includeBlueprint,
         mode: settings.preferredAnalysisMode,
       });
       setCreated(res);
@@ -123,17 +125,17 @@ export function GenerateQuestionnaireModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C0A08]/50 backdrop-blur-[2px]">
-      <Card padding="lg" className="w-full max-w-xl max-h-[92vh] overflow-y-auto space-y-5">
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EEECE8]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171b3c]/35 backdrop-blur-sm">
+      <Card padding="lg" className="w-full max-w-xl max-h-[92vh] overflow-y-auto space-y-5 !bg-white/90">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e6e9f7]">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7267c8]">
               {created ? 'CLIENT INVITATION CREATED' : 'CLIENT CLARIFICATION PORTAL'}
             </span>
-            <h2 className="text-[19px] font-semibold text-[#0C0A08] mt-1">
+            <h2 className="text-[19px] font-semibold text-[#171b3c] mt-1">
               {created ? brief.name : 'Invite Client to Clarify Requirements'}
             </h2>
-            <p className="text-[13px] text-[#6D6C6B] mt-0.5">
+            <p className="text-[13px] text-[#66708f] mt-0.5">
               {created
                 ? `Share this one-time link and access code with ${brief.clientName}.`
                 : `Generate a secure, expiring onboarding link for ${brief.clientName}.`}
@@ -142,7 +144,7 @@ export function GenerateQuestionnaireModal({
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-[#6D6C6B] hover:bg-[#EEECE8] cursor-pointer"
+            className="p-1.5 rounded-lg text-[#66708f] hover:bg-[#eef1ff] hover:text-[#171b3c] cursor-pointer"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -152,13 +154,13 @@ export function GenerateQuestionnaireModal({
         {!created ? (
           <form onSubmit={handleGenerate} className="space-y-4">
             {errorMsg && (
-              <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
+              <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
                 {errorMsg}
               </div>
             )}
 
-            <div className="rounded-lg bg-[#FAF9F7] border border-[#EEECE8] p-3.5 text-[12.5px] text-[#4B4947] space-y-1">
-              <div className="font-semibold text-[#0C0A08] flex items-center gap-1.5">
+            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5 text-[12.5px] text-[#414b70] space-y-1">
+              <div className="font-semibold text-[#171b3c] flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-[#18A957]" />
                 Client Privacy & Security
               </div>
@@ -169,7 +171,7 @@ export function GenerateQuestionnaireModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
+                <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
                   Client Email (Optional)
                 </label>
                 <input
@@ -177,18 +179,18 @@ export function GenerateQuestionnaireModal({
                   value={clientEmail}
                   onChange={(e) => setClientEmail(e.target.value)}
                   placeholder="client@company.com"
-                  className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                  className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 />
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
+                <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
                   Invitation Expiry
                 </label>
                 <select
                   value={expiresInDays}
                   onChange={(e) => setExpiresInDays(Number(e.target.value))}
-                  className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                  className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 >
                   <option value={1}>1 day (24 hours)</option>
                   <option value={7}>7 days</option>
@@ -198,19 +200,36 @@ export function GenerateQuestionnaireModal({
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#D2CECB] bg-[#F4F2F0]/60 cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#d6dbf3] bg-[#f4f6ff]/60 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeBlueprint}
+                onChange={(e) => setIncludeBlueprint(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#7769d8]"
+              />
+              <div className="text-[12.5px]">
+                <div className="font-semibold text-[#171b3c]">
+                  Include Visual Product Blueprint Preview
+                </div>
+                <p className="text-[#66708f]">
+                  Lets the client explore the interactive prototype and confirm, modify, reject, or request missing screens before development starts.
+                </p>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#d6dbf3] bg-[#f4f6ff]/60 cursor-pointer">
               <input
                 type="checkbox"
                 checked={requireOtp}
                 onChange={(e) => setRequireOtp(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#1A1919]"
+                className="mt-0.5 h-4 w-4 accent-[#7769d8]"
               />
               <div className="text-[12.5px]">
-                <div className="font-semibold text-[#0C0A08] flex items-center gap-1.5">
-                  <MailCheck className="h-3.5 w-3.5" />
+                <div className="font-semibold text-[#171b3c] flex items-center gap-1.5">
+                  <MailCheck className="h-3.5 w-3.5 text-[#7769d8]" />
                   Require Email OTP Verification
                 </div>
-                <p className="text-[#6D6C6B]">
+                <p className="text-[#66708f]">
                   Adds a 6-digit email verification code check on top of the cryptographic URL token and one-time access code.
                 </p>
               </div>
@@ -239,13 +258,13 @@ export function GenerateQuestionnaireModal({
         ) : (
           <div className="space-y-4">
             {errorMsg && (
-              <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
+              <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
                 {errorMsg}
               </div>
             )}
 
             {copyFeedback && (
-              <div className="rounded-lg bg-[#EAF7F0] border border-[#BCE6CE] px-3.5 py-2 text-[12.5px] font-medium text-[#117A40] flex items-center gap-2">
+              <div className="rounded-xl bg-[#EAF7F0] border border-[#BCE6CE] px-3.5 py-2 text-[12.5px] font-medium text-[#117A40] flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0" />
                 <span>{copyFeedback}</span>
               </div>
@@ -256,18 +275,18 @@ export function GenerateQuestionnaireModal({
                 This invitation has been revoked. The client can no longer open or submit using this link.
               </div>
             ) : (
-              <div className="rounded-xl bg-[#1A1919] text-white p-4 space-y-4">
+              <div className="rounded-2xl br-glass-dark text-white p-4 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <Badge tone="lime">Pending</Badge>
-                  <span className="text-[12px] text-[#A8A4A0]">
+                  <span className="text-[12px] text-[#b4bce0]">
                     Expires {formatDateTime(created.invitation.expiresAt)}
                   </span>
                 </div>
 
                 <div>
-                  <div className="text-[11px] text-[#A8A4A0] mb-1">Client Invitation Link</div>
+                  <div className="text-[11px] text-[#b4bce0] mb-1">Client Invitation Link</div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 bg-[#242221] border border-[#353230] rounded-lg px-3 py-2 text-[12px] text-white break-all">
+                    <code className="flex-1 bg-white/8 border border-white/15 rounded-xl px-3 py-2 text-[12px] text-white break-all">
                       {fullUrl}
                     </code>
                     <Button
@@ -282,11 +301,11 @@ export function GenerateQuestionnaireModal({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#2E2C2A]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/12">
                   <div className="flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-[#E4F222]" />
-                    <span className="text-[12.5px] text-[#A8A4A0]">One-Time Access Code:</span>
-                    <code className="px-2.5 py-1 rounded bg-[#E4F222] text-[#0C0A08] font-mono font-bold text-[14px] tracking-widest">
+                    <KeyRound className="h-4 w-4 text-[#b5aeff]" />
+                    <span className="text-[12.5px] text-[#b4bce0]">One-Time Access Code:</span>
+                    <code className="px-2.5 py-1 rounded-lg bg-[#7769d8] text-white font-mono font-bold text-[14px] tracking-widest">
                       {created.accessCode}
                     </code>
                   </div>
@@ -321,9 +340,9 @@ export function GenerateQuestionnaireModal({
                       href={created.portalPath}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#D2CECB] bg-white hover:bg-[#EEECE8] text-[13px] font-medium text-[#0C0A08]"
+                      className="br-glass-btn inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#d6dbf3] bg-white/75 hover:bg-white text-[13px] font-medium text-[#171b3c]"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[#7769d8]" />
                       Open Portal
                     </a>
                   </>

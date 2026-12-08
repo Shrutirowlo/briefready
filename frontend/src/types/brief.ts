@@ -25,8 +25,27 @@ export interface EvidenceSpan {
   note?: string;
 }
 
+export interface RequirementVerificationDetail {
+  quoteVerified: boolean;
+  semanticSupport: 'strong' | 'partial' | 'weak' | 'none';
+  fabricatedSpecificsFlagged: string[];
+  downgradedFromConfirmed: boolean;
+  verificationNote?: string | null;
+  originType: 'client_fact' | 'ai_suggestion' | 'manual';
+}
+
+export interface BriefVerificationSummary {
+  totalRequirements: number;
+  verifiedClientFacts: number;
+  downgradedClaims: number;
+  flaggedHallucinations: number;
+  unverifiedRisks: number;
+  note: string;
+}
+
 export interface RequirementItem {
   id: string;
+  requirementCode?: string | null;
   title: string;
   explanation: string;
   category: 'confirmed' | 'unclear' | 'missing';
@@ -37,6 +56,7 @@ export interface RequirementItem {
   scopeBucket: ScopeBucket;
   dependencies: string[];
   origin: 'client_stated' | 'ai_inferred' | 'user_edited';
+  verificationDetails?: RequirementVerificationDetail | null;
 }
 
 export interface RiskContradiction {
@@ -73,6 +93,8 @@ export interface ClientQuestion {
   suggestedChoices: string[];
   status: 'pending' | 'sent' | 'answered';
   confirmedAnswer?: string;
+  voiceTranscript?: string | null;
+  sourceMode?: 'manual' | 'voice_approved';
 }
 
 export interface ScopeScenario {
@@ -101,12 +123,25 @@ export interface FinalBriefContent {
   outOfScope: string[];
   acceptanceCriteria: string[];
   assumptionsAndLimitations: string[];
+  confirmedScreens?: string[];
+  confirmedFunctionalities?: string[];
+  modifiedRequirements?: string[];
+  rejectedFeatures?: string[];
+  newClientRequests?: string[];
+  unresolvedDifferences?: string[];
+  clientFeedbackSummary?: string | null;
+  freelancerApprovalStatus?: string | null;
+  blueprintVersion?: number | null;
+  blueprintSignOffStatus?: string | null;
+  appliedClientPreferences?: string[];
 }
 
 export interface ProjectBrief {
   id: string;
   name: string;
+  clientId?: string | null;
   clientName: string;
+  clientEmail?: string | null;
   createdAt: string;
   updatedAt: string;
   status: BriefStatus;
@@ -123,6 +158,7 @@ export interface ProjectBrief {
   questions: ClientQuestion[];
   scenarios: ScopeScenario[];
   finalBrief: FinalBriefContent;
+  verificationSummary?: BriefVerificationSummary | null;
 }
 
 export interface BackendHealth {
@@ -195,12 +231,23 @@ export interface FeaturePriorityItem {
   origin: 'extracted' | 'ai_suggested' | 'client_added';
 }
 
+export type SupportedLanguage = 'en' | 'hi' | 'mr';
+export type TranscriptConfidence = 'clear' | 'unclear';
+
 export interface ClientQuestionResponse {
   questionId: string;
   selectedOptions: string[];
   otherText?: string | null;
   textAnswer?: string | null;
   answeredAt?: string | null;
+  inputMode?: 'text' | 'voice' | 'mixed';
+  detectedLanguage?: string | null;
+  preferredLanguage?: string | null;
+  originalTranscript?: string | null;
+  englishTranslation?: string | null;
+  transcriptConfidence?: TranscriptConfidence | null;
+  voiceExtractedRequirement?: string | null;
+  userEditedTranscript?: boolean;
 }
 
 export interface BudgetPreference {
@@ -246,6 +293,10 @@ export interface ClientInvitationSummary {
   featurePriorities: FeaturePriorityItem[];
   budgetPreference?: BudgetPreference | null;
   auditLogs?: InvitationAuditLog[];
+  includeBlueprint?: boolean;
+  blueprintId?: string | null;
+  preferredLanguage?: SupportedLanguage;
+  conversationalMode?: boolean;
 }
 
 export interface CreateInvitationResponse {
@@ -264,6 +315,7 @@ export interface ClientPortalMetadata {
   maskedEmail?: string | null;
   expiresAt: string;
   projectSummaryForClient: string;
+  includeBlueprint?: boolean;
 }
 
 export interface RequestOtpResponse {
@@ -284,6 +336,10 @@ export interface ClientPortalQuestionnairePayload {
   featurePriorities: FeaturePriorityItem[];
   existingResponses: ClientQuestionResponse[];
   existingBudgetPreference?: BudgetPreference | null;
+  preferredLanguage?: SupportedLanguage;
+  conversationalMode?: boolean;
+  returningClientMemories?: BriefMemoryApplication[];
+  scheduledMeetings?: MeetingItem[];
 }
 
 export interface ClientPortalSubmitPayload {
@@ -302,6 +358,15 @@ export interface ClientPortalSubmitPayload {
     clientNote?: string | null;
   }>;
   budgetPreference: BudgetPreference;
+  blueprintFeedback?: ClientBlueprintFeedbackItemInput[];
+  memoryDecisions?: Array<{
+    applicationId?: string;
+    memoryId?: string;
+    decision: 'applied' | 'declined';
+    projectOverrideValue?: string | null;
+  }>;
+  preferredLanguage?: SupportedLanguage;
+  conversationalMode?: boolean;
   mode?: 'auto' | 'demo' | 'gemini';
 }
 
@@ -337,6 +402,10 @@ export interface FreelancerProfile {
   contactInfo?: string | null;
   preferredAnalysisMode: 'auto' | 'demo' | 'gemini';
   strictEvidenceCheck: boolean;
+  hourlyRate?: number;
+  currencyCode?: string;
+  onboardingCompleted: boolean;
+  onboardingCompletedAt?: string | null;
   updatedAt: string;
 }
 
@@ -350,9 +419,7 @@ export interface AuthStateResponse {
 
 export interface ForgotPasswordResponse {
   accepted: boolean;
-  deliveryMode: 'email' | 'simulated';
   message: string;
-  simulatedResetToken?: string | null;
 }
 
 export interface SessionSummary {
@@ -446,4 +513,764 @@ export interface ClarityLoopDashboard {
   clientName: string;
   summary: ClarityLoopSummary;
   requirements: RequirementClarification[];
+}
+
+// --- Visual Product Blueprint & Expectation Match Types ---
+export type BlueprintOrigin =
+  | 'client_stated'
+  | 'freelancer_edited'
+  | 'ai_suggested'
+  | 'client_requested';
+
+export type ExpectationStatus =
+  | 'confirmed'
+  | 'suggested'
+  | 'modified'
+  | 'rejected'
+  | 'unresolved'
+  | 'requested_addition';
+
+export type BlueprintLayoutType =
+  | 'landing'
+  | 'catalog'
+  | 'detail'
+  | 'form'
+  | 'booking'
+  | 'checkout'
+  | 'dashboard'
+  | 'workflow'
+  | 'settings';
+
+export type BlueprintElementType =
+  | 'navigation'
+  | 'hero_banner'
+  | 'search_filter'
+  | 'metric_card'
+  | 'data_card'
+  | 'data_table'
+  | 'form_field'
+  | 'action_button'
+  | 'tab_group'
+  | 'workflow_step'
+  | 'status_banner';
+
+export type BlueprintFeedbackAction =
+  | 'confirm'
+  | 'modify'
+  | 'reject'
+  | 'remove_element'
+  | 'request_new_screen'
+  | 'request_new_element';
+
+export type FreelancerFeedbackResolution =
+  | 'pending'
+  | 'accepted'
+  | 'counter_proposed'
+  | 'kept_original'
+  | 'mutually_confirmed';
+
+export interface BlueprintRole {
+  id: string;
+  name: string;
+  description: string;
+  entryScreenId: string;
+}
+
+export interface BlueprintJourneyStep {
+  screenId: string;
+  screenTitle: string;
+  actionLabel: string;
+}
+
+export interface BlueprintJourney {
+  id: string;
+  roleId: string;
+  title: string;
+  summary: string;
+  steps: BlueprintJourneyStep[];
+}
+
+export interface BlueprintElement {
+  id: string;
+  elementType: BlueprintElementType;
+  label: string;
+  description: string;
+  valuePreview?: string | null;
+  options: string[];
+  targetScreenId?: string | null;
+  origin: BlueprintOrigin;
+  linkedRequirementId?: string | null;
+  sourceQuote?: string | null;
+  confidenceNote?: string | null;
+  expectationStatus: ExpectationStatus;
+  freelancerApproved: boolean;
+  clientConfirmed: boolean;
+}
+
+export interface BlueprintScreen {
+  id: string;
+  position: number;
+  title: string;
+  slug: string;
+  roleIds: string[];
+  layoutType: BlueprintLayoutType;
+  purpose: string;
+  origin: BlueprintOrigin;
+  linkedRequirementId?: string | null;
+  sourceQuote?: string | null;
+  confidenceNote?: string | null;
+  expectationStatus: ExpectationStatus;
+  freelancerApproved: boolean;
+  clientConfirmed: boolean;
+  elements: BlueprintElement[];
+  sampleData: {
+    isSimulated?: boolean;
+    headline?: string;
+    metrics?: Array<{ label: string; value: string }>;
+    steps?: string[];
+    items?: Array<Record<string, string>>;
+  };
+}
+
+export interface BlueprintFeedbackItem {
+  id: string;
+  blueprintId: string;
+  invitationId?: string | null;
+  targetType: 'screen' | 'element' | 'new_screen' | 'new_element';
+  targetId?: string | null;
+  screenId?: string | null;
+  targetTitle: string;
+  freelancerInterpretation: string;
+  clientAction: BlueprintFeedbackAction;
+  clientExplanation?: string | null;
+  proposedChange?: string | null;
+  requestedRoleId?: string | null;
+  requestedLayoutType?: string | null;
+  isDraft: boolean;
+  freelancerResolution: FreelancerFeedbackResolution;
+  freelancerNote?: string | null;
+  mutuallyConfirmed: boolean;
+  createdAt: string;
+  resolvedAt?: string | null;
+}
+
+export interface BlueprintRevision {
+  id: string;
+  actor: string;
+  action: string;
+  detail: string;
+  version: number;
+  snapshot: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ExpectationMatchSummary {
+  totalScreens: number;
+  totalElements: number;
+  mutuallyConfirmedCount: number;
+  clientConfirmedOnlyCount: number;
+  freelancerApprovedOnlyCount: number;
+  aiSuggestedCount: number;
+  modifiedCount: number;
+  rejectedCount: number;
+  requestedAdditionsCount: number;
+  unresolvedDifferencesCount: number;
+}
+
+export interface ProductBlueprint {
+  id: string;
+  briefId: string;
+  version: number;
+  generationMode: 'gemini' | 'deterministic';
+  status: 'draft' | 'in_review' | 'client_reviewed' | 'mutually_confirmed' | 'generation_failed';
+  productTypeLabel: string;
+  summary: string;
+  disclaimer: string;
+  userRoles: BlueprintRole[];
+  userJourneys: BlueprintJourney[];
+  screens: BlueprintScreen[];
+  feedbackItems: BlueprintFeedbackItem[];
+  revisions: BlueprintRevision[];
+  matchSummary: ExpectationMatchSummary;
+  lastError?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt?: string | null;
+}
+
+export interface ClientBlueprintPayload {
+  blueprintId: string;
+  projectName: string;
+  clientName: string;
+  version: number;
+  generationMode: 'gemini' | 'deterministic';
+  productTypeLabel: string;
+  summary: string;
+  disclaimer: string;
+  userRoles: BlueprintRole[];
+  userJourneys: BlueprintJourney[];
+  screens: BlueprintScreen[];
+  feedbackItems: BlueprintFeedbackItem[];
+}
+
+export interface ClientBlueprintFeedbackItemInput {
+  targetType: 'screen' | 'element' | 'new_screen' | 'new_element';
+  targetId?: string | null;
+  screenId?: string | null;
+  targetTitle: string;
+  clientAction: BlueprintFeedbackAction;
+  clientExplanation?: string | null;
+  proposedChange?: string | null;
+  requestedRoleId?: string | null;
+  requestedLayoutType?: string | null;
+}
+
+// --- Voice-First & Multilingual Types ---
+export interface VoiceQuestionSuggestion {
+  id: string;
+  question: string;
+  whyItMatters: string;
+  affectedRequirement: string;
+  priority: ImpactLevel;
+  suggestedChoices: string[];
+  approved: boolean;
+}
+
+export interface FreelancerVoiceQuestionsResponse {
+  originalTranscript: string;
+  englishTranslation: string;
+  detectedLanguage: string;
+  transcriptConfidence: TranscriptConfidence;
+  confidenceReason?: string | null;
+  analysisMode: 'demo' | 'gemini';
+  proposedQuestions: VoiceQuestionSuggestion[];
+}
+
+export interface ClientVoiceAnswerResponse {
+  questionId: string;
+  originalTranscript: string;
+  englishTranslation: string;
+  detectedLanguage: string;
+  transcriptConfidence: TranscriptConfidence;
+  confidenceReason?: string | null;
+  needsRetry: boolean;
+  extractedRequirement?: string | null;
+  matchedOptions: string[];
+  analysisMode: 'demo' | 'gemini';
+}
+
+export interface ConversationalNextResponse {
+  needsFollowUp: boolean;
+  followUpQuestion?: string | null;
+  followUpWhy?: string | null;
+  followUpChoices: string[];
+  resolutionStatus: 'resolved' | 'needs_follow_up' | 'unclear_speech' | 'skipped';
+  summaryForClient: string;
+}
+
+// --- Persistent Client Memory & Google Calendar / Meet Types ---
+export type MemoryStatus = 'suggested' | 'confirmed' | 'outdated' | 'rejected';
+export type MemoryCategory =
+  | 'technology'
+  | 'design'
+  | 'workflow'
+  | 'payments'
+  | 'security'
+  | 'timeline'
+  | 'communication'
+  | 'other';
+
+export interface ClientMemoryItem {
+  id: string;
+  clientId: string;
+  sourceBriefId?: string | null;
+  sourceBriefName?: string | null;
+  memoryKey: string;
+  category: MemoryCategory;
+  title: string;
+  preferenceValue: string;
+  summary: string;
+  sourceEvidence: string;
+  status: MemoryStatus;
+  conflictsWithMemoryId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  confirmedAt?: string | null;
+}
+
+export interface ClientProfileSummary {
+  id: string;
+  canonicalName: string;
+  email?: string | null;
+  companyName?: string | null;
+  notes?: string | null;
+  projectCount: number;
+  confirmedMemoryCount: number;
+  suggestedMemoryCount: number;
+  createdAt: string;
+  updatedAt: string;
+  memories: ClientMemoryItem[];
+}
+
+export interface BriefMemoryApplication {
+  id: string;
+  briefId: string;
+  clientId: string;
+  memoryId: string;
+  decision: 'pending' | 'applied' | 'declined';
+  decidedBy?: string | null;
+  conflictNote?: string | null;
+  projectOverrideValue?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  memory: ClientMemoryItem;
+}
+
+export interface BriefMemoryContextResponse {
+  client: ClientProfileSummary;
+  projectCandidates: ClientMemoryItem[];
+  returningSuggestions: BriefMemoryApplication[];
+}
+
+export interface GoogleIntegrationStatus {
+  configured: boolean;
+  connected: boolean;
+  googleEmail?: string | null;
+  status: 'unconfigured' | 'disconnected' | 'connected' | 'error';
+  redirectUri: string;
+  message: string;
+}
+
+export interface MeetingAttendee {
+  email: string;
+  name?: string | null;
+}
+
+export interface MeetingItem {
+  id: string;
+  briefId: string;
+  clientId?: string | null;
+  title: string;
+  agenda: string;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+  timezone: string;
+  attendees: MeetingAttendee[];
+  linkedQuestionIds: string[];
+  linkedScenarioIds: string[];
+  linkedRequirementIds: string[];
+  googleEventId?: string | null;
+  googleCalendarHtmlLink?: string | null;
+  meetUrl?: string | null;
+  conferenceRequestId?: string | null;
+  conferenceStatus: 'pending' | 'success' | 'failure' | 'unknown';
+  status: 'scheduled' | 'rescheduled' | 'cancelled';
+  autoApprovedChanges: boolean;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt?: string | null;
+}
+
+// --- Phase 1 Frontend Types: Feasibility, Ambiguity Cost Meter, Vague-Word Decoder ---
+
+export type ConflictCategory =
+  | 'BUDGET_CONFLICT'
+  | 'DEADLINE_CONFLICT'
+  | 'REQUIREMENT_CONFLICT'
+  | 'TECHNICAL_CONFLICT'
+  | 'DEPENDENCY_CONFLICT'
+  | 'PERFORMANCE_CONFLICT';
+
+export type FeasibilityStatus = 'feasible' | 'caution' | 'infeasible' | 'insufficient_info';
+
+export interface TradeOffOption {
+  id: string;
+  conflictId: string;
+  optionLabel: string;
+  title: string;
+  whatChanges: string;
+  retainedFeatures: string[];
+  removedOrPostponed: string[];
+  timelineImpact: string;
+  budgetImpact: string;
+  risksAndAssumptions: string;
+  isSelected: boolean;
+}
+
+export interface FeasibilityConflict {
+  id: string;
+  assessmentId: string;
+  briefId: string;
+  category: ConflictCategory;
+  title: string;
+  explanation: string;
+  severity: ImpactLevel;
+  confidence: 'high' | 'medium' | 'low';
+  relatedRequirementIds: string[];
+  supportingEvidence: string;
+  recommendedResolution: string;
+  selectedTradeoffId?: string | null;
+  resolved: boolean;
+  tradeoffs: TradeOffOption[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FeasibilityAssessment {
+  id: string;
+  briefId: string;
+  projectType: string;
+  budgetAmount?: number | null;
+  budgetCurrency: string;
+  deadlineDays?: number | null;
+  platforms: string[];
+  constraints: string[];
+  performanceExpectations: string[];
+  status: FeasibilityStatus;
+  summary: string;
+  estimatedMinHours: number;
+  estimatedMaxHours: number;
+  assumptions: string[];
+  analysisMode: 'demo' | 'gemini';
+  conflicts: FeasibilityConflict[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AmbiguityEstimate {
+  id: string;
+  briefId: string;
+  requirementId: string;
+  requirementCode: string;
+  requirementTitle: string;
+  sourceEvidence?: string | null;
+  missingInformation: string;
+  whyItAffectsDev: string;
+  bestCaseHours: number;
+  worstCaseHours: number;
+  hourlyRate: number;
+  currencyCode: string;
+  minCost: number;
+  maxCost: number;
+  assumptions: string[];
+  uncertaintyLevel: ImpactLevel;
+  resolvedUncertainty: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AmbiguitySnapshot {
+  id: string;
+  briefId: string;
+  totalUnresolved: number;
+  totalMinHours: number;
+  totalMaxHours: number;
+  totalMinCost: number;
+  totalMaxCost: number;
+  hourlyRate: number;
+  currencyCode: string;
+  triggerReason: string;
+  createdAt: string;
+}
+
+export interface AmbiguityDashboard {
+  briefId: string;
+  hourlyRate: number;
+  currencyCode: string;
+  confirmedBudget?: string | null;
+  totalUnresolved: number;
+  totalMinHours: number;
+  totalMaxHours: number;
+  totalMinCost: number;
+  totalMaxCost: number;
+  assumptionsNote: string;
+  estimates: AmbiguityEstimate[];
+  history: AmbiguitySnapshot[];
+}
+
+export interface VagueTermOption {
+  id: string;
+  label: string;
+  explanation: string;
+  measurableTarget: string;
+}
+
+export interface VagueTermItem {
+  id: string;
+  briefId: string;
+  requirementId?: string | null;
+  requirementCode?: string | null;
+  vagueTerm: string;
+  category: string;
+  originalSentence: string;
+  whyAmbiguous: string;
+  clarificationQuestion: string;
+  options: VagueTermOption[];
+  selectedOptionId?: string | null;
+  customAnswer?: string | null;
+  clarifiedRequirement?: string | null;
+  status: 'detected' | 'clarified' | 'needs_follow_up';
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// --- Phase 2: GitHub Integration & Coverage ---
+
+export interface GitHubIntegrationStatus {
+  configured: boolean;
+  connected: boolean;
+  githubLogin?: string | null;
+  githubName?: string | null;
+  status: 'unconfigured' | 'disconnected' | 'connected' | 'error';
+  callbackUrl: string;
+  message: string;
+}
+
+export interface GitHubRepoSummary {
+  id: string;
+  name: string;
+  fullName: string;
+  owner: string;
+  private: boolean;
+  defaultBranch: string;
+  htmlUrl: string;
+}
+
+export interface GitHubRepoMapping {
+  id: string;
+  briefId: string;
+  repoId?: string | null;
+  repoOwner: string;
+  repoName: string;
+  fullName: string;
+  defaultBranch: string;
+  webhookConfigured: boolean;
+  updatedAt: string;
+}
+
+export interface GitHubIssueMapping {
+  id: string;
+  briefId: string;
+  requirementId: string;
+  requirementCode: string;
+  repoFullName: string;
+  githubIssueNumber: number;
+  githubIssueUrl: string;
+  issueTitle: string;
+  issueState: string;
+  devStatus: 'not_started' | 'in_progress' | 'pr_opened' | 'merged';
+  linkedCommits: Array<{ sha: string; message: string; url?: string }>;
+  linkedPrs: Array<{ number: number; title: string; state: string; merged?: boolean; url?: string }>;
+  potentialOutOfScope: boolean;
+  updatedAt: string;
+}
+
+export interface GitHubWebhookAlert {
+  id: string;
+  eventType: string;
+  repoFullName: string;
+  requirementCode?: string | null;
+  payloadSummary: string;
+  flaggedOutOfScope: boolean;
+  createdAt: string;
+}
+
+export interface GitHubCoverageDashboard {
+  briefId: string;
+  repoMapping?: GitHubRepoMapping | null;
+  totalConfirmedRequirements: number;
+  issuesCreated: number;
+  notStarted: number;
+  inProgress: number;
+  prOpened: number;
+  merged: number;
+  unlinkedRequirements: string[];
+  coveragePercent: number;
+  issueMappings: GitHubIssueMapping[];
+  recentEvents: GitHubWebhookAlert[];
+  verificationDisclaimer: string;
+}
+
+// --- Phase 3: Verifiable Agreement, Acceptance Tests, Scope Creep Radar ---
+
+export interface AgreementApprovalItem {
+  id: string;
+  versionId: string;
+  userId: string;
+  userRole: 'freelancer' | 'client';
+  actorName: string;
+  approvalStatus: string;
+  documentHash: string;
+  approvedAt: string;
+}
+
+export interface ApprovedBriefVersion {
+  id: string;
+  briefId: string;
+  versionNumber: number;
+  sha256Hash: string;
+  status: 'pending_signatures' | 'approved' | 'superseded';
+  freelancerApprovedAt?: string | null;
+  clientApprovedAt?: string | null;
+  changeSummary: string;
+  canonicalSnapshot: Record<string, unknown>;
+  approvals: AgreementApprovalItem[];
+  createdAt: string;
+}
+
+export interface AgreementVerifyResult {
+  versionId: string;
+  versionNumber: number;
+  storedHash: string;
+  computedHash: string;
+  integrityValid: boolean;
+  checkedAt: string;
+  note: string;
+}
+
+export interface AcceptanceTestItem {
+  id: string;
+  briefId: string;
+  requirementId: string;
+  requirementCode: string;
+  requirementTitle: string;
+  givenClause: string;
+  whenClause: string;
+  thenClause: string;
+  testStatus: 'ready' | 'needs_clarification' | 'verified_by_human';
+  clarificationNote?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChangeRequestItem {
+  id: string;
+  briefId: string;
+  title: string;
+  requestText: string;
+  classification: 'IN_SCOPE' | 'OUT_OF_SCOPE' | 'AMBIGUOUS';
+  matchedRequirementId?: string | null;
+  matchedRequirementCode?: string | null;
+  agreementEvidence?: string | null;
+  explanation: string;
+  confidence: 'high' | 'medium' | 'low';
+  estimatedAdditionalHours: number;
+  estimatedAdditionalCost: number;
+  currencyCode: string;
+  deadlineImpact: string;
+  dependencies: string[];
+  risks: string[];
+  assumptions: string[];
+  status: 'proposed' | 'approved' | 'rejected';
+  freelancerDecision: string;
+  clientDecision: string;
+  resultingVersionNumber?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// --- Phase 4: Meeting Copilot & Jira Integration ---
+
+export interface TranscriptSegmentItem {
+  id: string;
+  position: number;
+  timestampLabel: string;
+  speaker?: string | null;
+  text: string;
+}
+
+export interface MeetingSuggestionItem {
+  id: string;
+  transcriptId: string;
+  meetingId: string;
+  briefId: string;
+  suggestionType: string;
+  classification: 'mentioned' | 'suggested' | 'discussed' | 'agreed' | 'unclear';
+  title: string;
+  detail: string;
+  timestampLabel: string;
+  speaker?: string | null;
+  transcriptQuote: string;
+  linkedRequirementId?: string | null;
+  linkedRequirementCode?: string | null;
+  reviewStatus: 'pending' | 'approved' | 'rejected';
+  editedDetail?: string | null;
+  reviewedAt?: string | null;
+}
+
+export interface MeetingTranscriptItem {
+  id: string;
+  meetingId: string;
+  briefId: string;
+  sourceType: string;
+  consentObtained: boolean;
+  consentNote: string;
+  rawTranscript: string;
+  summary: string;
+  clarifiedQuestionIds: string[];
+  unresolvedQuestionIds: string[];
+  newQuestions: string[];
+  actionItems: string[];
+  segments: TranscriptSegmentItem[];
+  suggestions: MeetingSuggestionItem[];
+  createdAt: string;
+}
+
+export interface JiraIntegrationStatus {
+  configured: boolean;
+  oauthConfigured?: boolean;
+  connected: boolean;
+  authMode?: 'oauth' | 'api_token' | null;
+  accountEmail?: string | null;
+  siteName?: string | null;
+  siteUrl?: string | null;
+  status: 'unconfigured' | 'disconnected' | 'connected' | 'error';
+  callbackUrl: string;
+  message: string;
+}
+
+export interface JiraProjectSummary {
+  id: string;
+  key: string;
+  name: string;
+  cloudId: string;
+}
+
+export interface JiraProjectMapping {
+  id: string;
+  briefId: string;
+  cloudId: string;
+  projectId: string;
+  projectKey: string;
+  projectName: string;
+  epicIssueKey?: string | null;
+  epicIssueUrl?: string | null;
+  updatedAt: string;
+}
+
+export interface JiraIssueMapping {
+  id: string;
+  briefId: string;
+  requirementId?: string | null;
+  requirementCode: string;
+  jiraIssueId: string;
+  jiraIssueKey: string;
+  jiraIssueUrl: string;
+  issueType: 'Epic' | 'Story';
+  summary: string;
+  statusName: string;
+  estimatedHours?: number | null;
+  potentialOutOfScope: boolean;
+  lastSyncedAt: string;
+}
+
+export interface JiraDashboard {
+  briefId: string;
+  projectMapping?: JiraProjectMapping | null;
+  issues: JiraIssueMapping[];
+  epicPreviewTitle: string;
+  storyPreviewCount: number;
 }

@@ -85,11 +85,11 @@ export function ClientPortalAdminPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-semibold text-[#0C0A08] tracking-tight">
-            Client Portal Invitations
+          <h1 className="text-[24px] font-semibold text-[#171b3c] tracking-tight">
+            Client Invitations
           </h1>
-          <p className="text-[13.5px] text-[#6D6C6B] mt-0.5">
-            Generate, monitor, revoke, or regenerate one-time client clarification invitations across your projects.
+          <p className="text-[13.5px] text-[#66708f] mt-0.5">
+            Create, monitor, resend, or cancel private questionnaire links for your clients.
           </p>
         </div>
 
@@ -99,22 +99,22 @@ export function ClientPortalAdminPage() {
           disabled={!activeBrief}
           onClick={() => setShowModal(true)}
         >
-          {activeBrief ? `Generate Invitation (${activeBrief.name})` : 'Create a Brief First'}
+          {activeBrief ? `Invite Client (${activeBrief.name})` : 'Create a Project First'}
         </Button>
       </div>
 
       {regeneratedBanner && (
         <Card dark padding="md" className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-[#E4F222]">
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-[#c5beff]">
               Regenerated Invitation Credentials
             </span>
-            <code className="px-2 py-0.5 rounded bg-[#E4F222] text-[#0C0A08] font-mono font-bold text-[13px]">
+            <code className="px-2 py-0.5 rounded-lg bg-[#7769d8] text-white font-mono font-bold text-[13px]">
               Code: {regeneratedBanner.accessCode}
             </code>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <code className="flex-1 rounded bg-[#242221] border border-[#353230] px-3 py-1.5 text-[12px] text-white break-all">
+            <code className="flex-1 rounded-xl bg-white/8 border border-white/15 px-3 py-1.5 text-[12px] text-white break-all">
               {`${window.location.origin}${regeneratedBanner.portalPath}`}
             </code>
             <Button
@@ -141,8 +141,8 @@ export function ClientPortalAdminPage() {
       )}
 
       {loading ? (
-        <Card padding="lg" className="flex items-center justify-center gap-2 py-12 text-[#6D6C6B]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#0C0A08]" />
+        <Card padding="lg" className="flex items-center justify-center gap-2 py-12 text-[#66708f]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#7769d8]" />
           <span>Loading invitations...</span>
         </Card>
       ) : invitations.length === 0 ? (
@@ -161,11 +161,11 @@ export function ClientPortalAdminPage() {
           }
         />
       ) : (
-        <Card padding="none" className="overflow-hidden border-[#E5E2DF]">
+        <Card padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#EEECE8] bg-[#FAF9F7] text-[11.5px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
+                <tr className="border-b border-[#e6e9f7] bg-[#f4f6ff]/70 text-[11.5px] font-semibold uppercase tracking-wider text-[#66708f]">
                   <th className="py-3 px-5">Project</th>
                   <th className="py-3 px-4">Token Prefix</th>
                   <th className="py-3 px-4">Invitation Status</th>
@@ -176,17 +176,17 @@ export function ClientPortalAdminPage() {
                   <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEECE8] text-[13px]">
+              <tbody className="divide-y divide-[#e6e9f7] text-[13px]">
                 {invitations.map((inv) => {
                   const isBusy = busyId === inv.id;
                   const projectName = briefNameById.get(inv.briefId) ?? inv.briefId;
                   return (
-                    <tr key={inv.id} className="hover:bg-[#FAF9F7]">
+                    <tr key={inv.id} className="hover:bg-white/55 transition-colors">
                       <td className="py-3.5 px-5">
-                        <div className="font-semibold text-[#0C0A08]">{projectName}</div>
-                        <div className="text-[12px] text-[#6D6C6B]">{inv.clientName}</div>
+                        <div className="font-semibold text-[#171b3c]">{projectName}</div>
+                        <div className="text-[12px] text-[#66708f]">{inv.clientName}</div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#6D6C6B]">
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#66708f]">
                         {inv.tokenPrefix}…
                       </td>
                       <td className="py-3.5 px-4">
@@ -205,10 +205,10 @@ export function ClientPortalAdminPage() {
                           {inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 text-[#6D6C6B] whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-[#66708f] whitespace-nowrap">
                         {formatShortDate(inv.createdAt)}
                       </td>
-                      <td className="py-3.5 px-4 text-[#6D6C6B] whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-[#66708f] whitespace-nowrap">
                         {formatShortDate(inv.expiresAt)}
                       </td>
                       <td className="py-3.5 px-4">
@@ -223,7 +223,7 @@ export function ClientPortalAdminPage() {
                         >
                           {inv.status === 'used'
                             ? inv.developerReviewStatus.replace('_', ' ')
-                            : 'Awaiting Client'}
+                            : 'Waiting for Client'}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-4">

@@ -6,6 +6,7 @@ import {
   registerApi,
   setInMemoryCsrfToken,
   setOnUnauthorizedHandler,
+  updateOnboardingStatusApi,
   updateProfileApi,
 } from '../services/api';
 import type {
@@ -100,6 +101,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applyAuthState]
   );
 
+  const updateOnboardingStatus = useCallback(
+    async (completed: boolean) => {
+      const state = await updateOnboardingStatusApi(completed);
+      applyAuthState(state);
+      return state;
+    },
+    [applyAuthState]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -113,6 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         refreshAuth,
         updateProfile,
+        updateOnboardingStatus,
       }}
     >
       {children}

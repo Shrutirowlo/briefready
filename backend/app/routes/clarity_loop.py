@@ -10,7 +10,9 @@ from ..schemas import (
     ClarityLoopDashboardSchema,
     ClarityReviewRequest,
     RequirementClarificationSchema,
+    RunAmbiguityRequest,
 )
+from ..services.ambiguity_service import AmbiguityService
 from ..services.clarity_loop_service import ClarityLoopService
 
 router = APIRouter(prefix="/api", tags=["clarity-loop"])
@@ -58,6 +60,13 @@ def evaluate_clarity_loop(
     )
     db.commit()
     db.refresh(brief)
+    AmbiguityService.recalculate(
+        db,
+        brief=brief,
+        freelancer_id=current_freelancer.id,
+        payload=RunAmbiguityRequest(trigger_reason="clarity_loop_evaluation", mode="demo"),
+    )
+    db.refresh(brief)
     return service.to_dashboard_schema(brief)
 
 
@@ -84,6 +93,13 @@ def review_clarity_requirement(
         payload=payload,
     )
     db.commit()
+    db.refresh(brief)
+    AmbiguityService.recalculate(
+        db,
+        brief=brief,
+        freelancer_id=current_freelancer.id,
+        payload=RunAmbiguityRequest(trigger_reason=f"clarity_review:{payload.action}", mode="demo"),
+    )
     db.refresh(brief)
     dashboard = service.to_dashboard_schema(brief)
     updated = next(c for c in dashboard.requirements if c.id == clarification_id)

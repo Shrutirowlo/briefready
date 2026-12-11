@@ -14,6 +14,8 @@ import type { ScoreBreakdown } from '../utils/scoring';
 export interface AnalyzeBriefInput {
   name: string;
   clientName: string;
+  clientEmail?: string;
+  clientId?: string;
   rawClientRequest: string;
   projectContext?: string;
   targetDeadline?: string;

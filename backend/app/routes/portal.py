@@ -5,15 +5,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..auth_deps import get_current_freelancer, get_owned_brief_or_404
+from ..config import get_settings
 from ..database import get_db
 from ..exceptions import (
     AuthorizationError,
+    BriefReadyError,
     BriefNotFoundError,
     EntityNotFoundError,
     InvitationAuthError,
     RateLimitError,
 )
 from ..models import (
+    ApprovedBriefVersionRecord,
+    BriefMemoryApplicationRecord,
     BriefRecord,
     BudgetPreferenceRecord,
     ClientInvitationRecord,
@@ -21,6 +25,7 @@ from ..models import (
     FeaturePriorityRecord,
     FreelancerRecord,
     InvitationAuditLogRecord,
+    MeetingRecord,
     QuestionnaireRecord,
 )
 from ..rate_limit import (
@@ -30,6 +35,16 @@ from ..rate_limit import (
     portal_submit_limiter,
 )
 from ..schemas import (
+    ClientChangeRequestAccessInput,
+    ClientChangeRequestDecisionInput,
+    ClientChangeRequestItemSchema,
+    ClientChangeRequestSubmitInput,
+    ApprovedBriefVersionSchema,
+    ClientAgreementApproveRequest,
+    ClientBlueprintFeedbackItemInput,
+    ClientBlueprintFetchRequest,
+    ClientBlueprintPayloadSchema,
+    ClientBlueprintSaveDraftRequest,
     ClientInvitationSummarySchema,
     ClientPortalDraftSaveRequest,
     ClientPortalDraftSaveResponse,
@@ -37,6 +52,7 @@ from ..schemas import (
     ClientPortalQuestionnairePayload,
     ClientPortalSubmitRequest,
     ClientPortalSubmitResponse,
+    ClientQuestionResponseSchema,
     CreateInvitationRequest,
     CreateInvitationResponse,
     DeveloperReviewRequest,
@@ -48,13 +64,20 @@ from ..schemas import (
 )
 from ..security import (
     generate_access_code,
-    generate_otp_code,
     generate_secure_token,
     hash_secret,
     verify_secret,
 )
+from ..services.blueprint_service import BlueprintService
+from ..services.email_service import EmailService
+from ..services.otp_service import OTP_EXPIRY_MINUTES, PURPOSE_CLIENT_PORTAL, OtpError, OtpService
 from ..services.clarity_loop_service import ClarityLoopService
-from ..services.mapper import brief_record_to_schema, invitation_record_to_schema
+from ..services.mapper import (
+    brief_record_to_schema,
+    invitation_record_to_schema,
+    meeting_record_to_schema,
+)
+from ..services.memory_service import MemoryService
 from ..services.questionnaire_service import QuestionnaireService
 from ..services.reanalysis_service import ReanalysisService
 from ..services.scoring_service import ScoringService
@@ -115,7 +138,11 @@ def _add_audit(
     )
 
 
-def _resolve_invitation(db: Session, raw_token: str) -> ClientInvitationRecord:
+def _resolve_invitation(db: Session, raw_token: str, *, allow_used: bool = False) -> ClientInvitationRecord:
+    """
+    `allow_used=True` lets a client who already submitted the questionnaire keep acting on
+    post-submission items (change requests); the access code / OTP are still verified by the caller.
+    """
     token_hash = hash_secret(raw_token)
     inv = db.scalars(
         select(ClientInvitationRecord).where(ClientInvitationRecord.token_hash == token_hash)
@@ -133,7 +160,7 @@ def _resolve_invitation(db: Session, raw_token: str) -> ClientInvitationRecord:
             status_code=status.HTTP_403_FORBIDDEN,
             code="invitation_revoked",
         )
-    if st == "used":
+    if st == "used" and not allow_used:
         raise InvitationAuthError(
             "This one-time invitation has already been submitted and cannot be reused.",
             status_code=status.HTTP_409_CONFLICT,
@@ -165,7 +192,8 @@ def _record_failed_attempt(db: Session, inv: ClientInvitationRecord, reason: str
         )
         db.commit()
         raise RateLimitError(
-            "Too many failed verification attempts. This invitation is temporarily locked for 15 minutes."
+            "Too many failed verification attempts. This invitation is temporarily locked for 15 minutes.",
+            code="invitation_locked",
         )
     _add_audit(inv, event_type="failed_verification", actor="client", detail=reason)
     db.commit()
@@ -180,7 +208,8 @@ def _verify_access_and_otp(
     now = _now_dt()
     if inv.locked_until and _parse_iso(inv.locked_until) > now:
         raise RateLimitError(
-            "Too many failed verification attempts. Please wait 15 minutes or request a new invitation from the freelancer."
+            "Too many failed verification attempts. Please wait 15 minutes or request a new invitation from the freelancer.",
+            code="invitation_locked",
         )
 
     if not verify_secret(access_code.upper(), inv.access_code_hash):
@@ -197,20 +226,28 @@ def _verify_access_and_otp(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 code="otp_required",
             )
-        if not inv.otp_code_hash or not inv.otp_expires_at or _parse_iso(inv.otp_expires_at) < now:
-            raise InvitationAuthError(
-                "OTP has expired or was not requested. Please request a new code.",
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                code="otp_expired",
+        try:
+            OtpService().verify(
+                db,
+                purpose=PURPOSE_CLIENT_PORTAL,
+                subject_key=f"invitation:{inv.id}",
+                code=otp_code,
             )
-        if not verify_secret(otp_code.strip(), inv.otp_code_hash):
-            _record_failed_attempt(db, inv, "Incorrect email OTP submitted")
+        except OtpError as exc:
+            if exc.code == "otp_invalid":
+                _record_failed_attempt(db, inv, "Incorrect email OTP submitted")
+                raise InvitationAuthError(
+                    exc.message,
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    code="invalid_otp",
+                ) from exc
             raise InvitationAuthError(
-                "Incorrect email verification code.",
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                code="invalid_otp",
-            )
+                exc.message,
+                status_code=exc.status_code if exc.status_code == 429 else status.HTTP_401_UNAUTHORIZED,
+                code=exc.code,
+            ) from exc
         inv.otp_verified = True
+        inv.otp_code_hash = None
         _add_audit(inv, event_type="otp_verified", actor="client", detail="Email OTP verified.")
 
     inv.failed_attempts = 0
@@ -300,12 +337,37 @@ def create_client_invitation(
     )
 
     now_iso = _iso(now)
+    bp_id: str | None = None
+    if payload.include_blueprint:
+        bp_service = BlueprintService()
+        bp = brief.blueprint
+        if bp is None:
+            bp = bp_service.generate_or_update_blueprint(
+                brief_record=brief,
+                mode=payload.mode,
+            )
+            db.flush()
+        bp_id = bp.id
+
+    clean_inv_email = payload.client_email.strip().lower() if payload.client_email else None
+    client_rec = MemoryService.resolve_or_create_client(
+        db,
+        freelancer_id=current_freelancer.id,
+        client_name=brief.client_name,
+        client_email=clean_inv_email or brief.client_email,
+        client_id=brief.client_id,
+    )
+    brief.client_id = client_rec.id
+    if clean_inv_email and not brief.client_email:
+        brief.client_email = clean_inv_email
+
     inv = ClientInvitationRecord(
         id=inv_id,
         brief_id=brief_id,
         freelancer_id=current_freelancer.id,
+        client_id=client_rec.id,
         client_name=brief.client_name,
-        client_email=payload.client_email.strip() if payload.client_email else None,
+        client_email=clean_inv_email,
         token_hash=hash_secret(raw_token),
         token_prefix=raw_token[:8],
         access_code_hash=hash_secret(access_code),
@@ -318,6 +380,8 @@ def create_client_invitation(
         created_at=now_iso,
         expires_at=_iso(expires_at),
         project_summary_for_client=client_summary,
+        include_blueprint=bool(payload.include_blueprint),
+        blueprint_id=bp_id,
     )
     inv.questionnaire = QuestionnaireRecord(
         id=qnr_id,
@@ -404,6 +468,7 @@ def regenerate_invitation(
     inv.revoked_at = None
     inv.otp_verified = False
     inv.otp_code_hash = None
+    OtpService().invalidate_all(db, PURPOSE_CLIENT_PORTAL, f"invitation:{inv.id}")
     inv.failed_attempts = 0
     inv.locked_until = None
     inv.expires_at = _iso(now + timedelta(days=14))
@@ -485,6 +550,7 @@ def get_client_portal_metadata(
         masked_email=_mask_email(inv.client_email),
         expires_at=inv.expires_at,
         project_summary_for_client=inv.project_summary_for_client,
+        include_blueprint=bool(getattr(inv, "include_blueprint", True) and (inv.blueprint_id or brief.blueprint)),
     )
 
 
@@ -494,26 +560,96 @@ def request_portal_otp(
     request: Request,
     db: Session = Depends(get_db),
 ) -> RequestOtpResponse:
-    portal_auth_limiter.check(f"otp:{get_client_ip(request)}:{token[:8]}")
+    """
+    Email a 6-digit verification code to the invited client's address. The code itself is never returned
+    to the browser, except in explicit development mode (APP_ENV=development + DEV_OTP_PREVIEW=true)
+    when SMTP is not configured.
+    """
+    ip = get_client_ip(request)
+    portal_auth_limiter.check(f"otp:{ip}:{token[:8]}")
     inv = _resolve_invitation(db, token)
+    masked = _mask_email(inv.client_email)
     if not inv.require_email_otp or not inv.client_email:
         return RequestOtpResponse(
             sent=False,
-            delivery_mode="simulated",
-            message="Email OTP is not required for this invitation.",
+            delivery_mode="none",
+            message="Email verification is not required for this invitation.",
+        )
+    if inv.otp_verified:
+        return RequestOtpResponse(
+            sent=False,
+            delivery_mode="none",
+            message="This email address has already been verified.",
+            masked_email=masked,
         )
 
-    otp = generate_otp_code()
-    inv.otp_code_hash = hash_secret(otp)
-    inv.otp_expires_at = _iso(_now_dt() + timedelta(minutes=10))
-    _add_audit(inv, event_type="otp_requested", actor="client", detail="Requested email OTP.")
-    db.commit()
+    settings = get_settings()
+    email_service = EmailService()
+    dev_preview_allowed = settings.dev_otp_preview_enabled and not email_service.settings.is_smtp_configured
+    if not email_service.settings.is_smtp_configured and not dev_preview_allowed:
+        raise BriefReadyError(
+            "Email verification codes cannot be sent because email delivery is not configured on the server. "
+            "Please contact the person who invited you.",
+            status_code=503,
+            code="smtp_not_configured",
+        )
 
+    otp_service = OtpService()
+    issued = otp_service.issue(db, purpose=PURPOSE_CLIENT_PORTAL, subject_key=f"invitation:{inv.id}", ip_address=ip)
+    if issued.throttled or issued.code is None:
+        db.commit()
+        return RequestOtpResponse(
+            sent=False,
+            delivery_mode="email",
+            message=f"A code was sent recently to {masked}. You can request a new code in {issued.resend_available_in} seconds.",
+            masked_email=masked,
+            resend_available_in_seconds=issued.resend_available_in,
+            otp_expires_in_seconds=OTP_EXPIRY_MINUTES * 60,
+        )
+
+    # Clear any legacy (unsalted) code from before the OTP service existed.
+    inv.otp_code_hash = None
+    inv.otp_expires_at = issued.challenge.expires_at
+
+    if dev_preview_allowed:
+        OtpService.mark_delivered(issued.challenge)
+        _add_audit(inv, event_type="otp_requested", actor="client", detail="Email OTP generated (development preview mode, no email sent).")
+        db.commit()
+        return RequestOtpResponse(
+            sent=True,
+            delivery_mode="simulated",
+            message="Development mode: email delivery is not configured, so the code is shown here instead.",
+            masked_email=masked,
+            resend_available_in_seconds=issued.resend_available_in,
+            otp_expires_in_seconds=OTP_EXPIRY_MINUTES * 60,
+            simulated_otp_preview=issued.code,
+        )
+
+    brief = db.get(BriefRecord, inv.brief_id)
+    try:
+        email_service.send_otp_email(
+            purpose=PURPOSE_CLIENT_PORTAL,
+            recipient_email=inv.client_email,
+            recipient_name=inv.client_name,
+            code=issued.code,
+            expires_minutes=OTP_EXPIRY_MINUTES,
+            context_line=f"Project: {brief.name}" if brief is not None else None,
+        )
+    except BriefReadyError as exc:
+        OtpService.invalidate(issued.challenge)
+        _add_audit(inv, event_type="otp_delivery_failed", actor="system", detail=f"Email OTP delivery failed ({exc.code}).")
+        db.commit()
+        raise
+    OtpService.mark_delivered(issued.challenge)
+    _add_audit(inv, event_type="otp_requested", actor="client", detail="Email OTP sent to the invited address.")
+    db.commit()
     return RequestOtpResponse(
         sent=True,
-        delivery_mode="simulated",
-        message=f"Verification code generated for {_mask_email(inv.client_email)} (valid 10 minutes).",
-        simulated_otp_preview=otp,
+        delivery_mode="email",
+        message=f"A 6-digit verification code was sent to {masked}. It expires in {OTP_EXPIRY_MINUTES} minutes.",
+        masked_email=masked,
+        resend_available_in_seconds=issued.resend_available_in,
+        otp_expires_in_seconds=OTP_EXPIRY_MINUTES * 60,
     )
 
 
@@ -535,6 +671,15 @@ def verify_portal_access(
         raise BriefNotFoundError(inv.brief_id)
 
     inv_summary = invitation_record_to_schema(inv)
+    returning_memories = MemoryService.list_client_applications_for_brief(db, brief.id)
+    brief_meetings = [
+        meeting_record_to_schema(m)
+        for m in db.scalars(
+            select(MeetingRecord)
+            .where(MeetingRecord.brief_id == brief.id, MeetingRecord.status != "cancelled")
+            .order_by(MeetingRecord.start_time.asc())
+        ).all()
+    ]
     return ClientPortalQuestionnairePayload(
         project_name=brief.name,
         client_name=inv.client_name,
@@ -578,7 +723,63 @@ def verify_portal_access(
         ],
         existing_responses=inv_summary.responses,
         existing_budget_preference=inv_summary.budget_preference,
+        preferred_language=inv_summary.preferred_language,
+        conversational_mode=inv_summary.conversational_mode,
+        returning_client_memories=returning_memories,
+        scheduled_meetings=brief_meetings,
     )
+
+
+def _store_portal_responses(
+    *,
+    db: Session,
+    inv: ClientInvitationRecord,
+    responses: list[ClientQuestionResponseSchema],
+    preferred_language: str,
+    conversational_mode: bool,
+    now_iso: str,
+) -> int:
+    """Persist client questionnaire answers including multilingual voice transcripts."""
+    inv.preferred_language = preferred_language
+    inv.conversational_mode = conversational_mode
+    inv.responses.clear()
+    db.flush()
+
+    valid_q_ids = {q.id for q in inv.questions}
+    answered_count = 0
+    for resp in responses:
+        if resp.question_id not in valid_q_ids:
+            continue
+        has_content = bool(
+            resp.selected_options
+            or (resp.text_answer and resp.text_answer.strip())
+            or (resp.english_translation and resp.english_translation.strip())
+            or (resp.original_transcript and resp.original_transcript.strip())
+        )
+        if has_content:
+            answered_count += 1
+        inv.responses.append(
+            ClientResponseRecord(
+                id=_uid("cr"),
+                invitation_id=inv.id,
+                question_id=resp.question_id,
+                selected_options_json=resp.selected_options,
+                other_text=resp.other_text.strip() if resp.other_text else None,
+                text_answer=resp.text_answer.strip() if resp.text_answer else None,
+                answered_at=now_iso,
+                input_mode=resp.input_mode,
+                detected_language=resp.detected_language,
+                preferred_language=resp.preferred_language or preferred_language,
+                original_transcript=resp.original_transcript.strip() if resp.original_transcript else None,
+                english_translation=resp.english_translation.strip() if resp.english_translation else None,
+                transcript_confidence=resp.transcript_confidence,
+                voice_extracted_requirement=(
+                    resp.voice_extracted_requirement.strip() if resp.voice_extracted_requirement else None
+                ),
+                user_edited_transcript=bool(resp.user_edited_transcript),
+            )
+        )
+    return answered_count
 
 
 @router.post("/client-portal/{token}/save-draft", response_model=ClientPortalDraftSaveResponse)
@@ -593,27 +794,14 @@ def save_portal_draft(
     _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
 
     now_iso = _iso(_now_dt())
-    inv.responses.clear()
-    db.flush()
-
-    valid_q_ids = {q.id for q in inv.questions}
-    answered_count = 0
-    for resp in payload.responses:
-        if resp.question_id not in valid_q_ids:
-            continue
-        if resp.selected_options or (resp.text_answer and resp.text_answer.strip()):
-            answered_count += 1
-        inv.responses.append(
-            ClientResponseRecord(
-                id=_uid("cr"),
-                invitation_id=inv.id,
-                question_id=resp.question_id,
-                selected_options_json=resp.selected_options,
-                other_text=resp.other_text.strip() if resp.other_text else None,
-                text_answer=resp.text_answer.strip() if resp.text_answer else None,
-                answered_at=now_iso,
-            )
-        )
+    answered_count = _store_portal_responses(
+        db=db,
+        inv=inv,
+        responses=payload.responses,
+        preferred_language=payload.preferred_language,
+        conversational_mode=payload.conversational_mode,
+        now_iso=now_iso,
+    )
 
     fp_by_id = {fp.id: fp for fp in inv.feature_priorities}
     for fp_sub in payload.feature_priorities:
@@ -671,27 +859,14 @@ def submit_client_questionnaire(
 
     now_iso = _iso(_now_dt())
 
-    inv.responses.clear()
-    db.flush()
-
-    valid_q_ids = {q.id for q in inv.questions}
-    answered_count = 0
-    for resp in payload.responses:
-        if resp.question_id not in valid_q_ids:
-            continue
-        if resp.selected_options or (resp.text_answer and resp.text_answer.strip()):
-            answered_count += 1
-        inv.responses.append(
-            ClientResponseRecord(
-                id=_uid("cr"),
-                invitation_id=inv.id,
-                question_id=resp.question_id,
-                selected_options_json=resp.selected_options,
-                other_text=resp.other_text.strip() if resp.other_text else None,
-                text_answer=resp.text_answer.strip() if resp.text_answer else None,
-                answered_at=now_iso,
-            )
-        )
+    answered_count = _store_portal_responses(
+        db=db,
+        inv=inv,
+        responses=payload.responses,
+        preferred_language=payload.preferred_language,
+        conversational_mode=payload.conversational_mode,
+        now_iso=now_iso,
+    )
 
     fp_by_id = {fp.id: fp for fp in inv.feature_priorities}
     for fp_sub in payload.feature_priorities:
@@ -723,6 +898,72 @@ def submit_client_questionnaire(
         payload=payload,
         mode=payload.mode,
     )
+
+    # Apply client-confirmed returning memory reuse decisions (scoped strictly to THIS brief!)
+    if payload.memory_decisions:
+        app_by_id = {
+            a.id: a
+            for a in db.scalars(
+                select(BriefMemoryApplicationRecord).where(
+                    BriefMemoryApplicationRecord.brief_id == brief.id
+                )
+            ).all()
+        }
+        app_by_mem = {a.memory_id: a for a in app_by_id.values()}
+        for dec in payload.memory_decisions:
+            target_app = (
+                app_by_id.get(dec.application_id)
+                if dec.application_id
+                else (app_by_mem.get(dec.memory_id) if dec.memory_id else None)
+            )
+            if target_app and target_app.brief_id == brief.id:
+                target_app.decision = dec.decision
+                target_app.decided_by = "client"
+                if dec.project_override_value is not None:
+                    target_app.project_override_value = dec.project_override_value.strip() or None
+                target_app.updated_at = now_iso
+        MemoryService.sync_final_brief_preferences(db, brief)
+
+    # Also extract candidate suggested memories from newly submitted answers (requires freelancer review)
+    if brief.client_id or inv.client_id:
+        from ..models import ClientRecord
+        client_rec = db.get(ClientRecord, brief.client_id or inv.client_id)
+        if client_rec is not None:
+            ans_blob = " ".join(
+                " ".join(r.selected_options or []) + " " + (r.other_text or "") + " " + (r.text_answer or "")
+                for r in payload.responses
+            )
+            MemoryService.create_suggested_memories_for_brief(
+                db, brief=brief, client=client_rec, extra_text=ans_blob
+            )
+
+    if getattr(inv, "include_blueprint", True) and brief.blueprint is not None:
+        bp_service = BlueprintService()
+        fb_items = list(payload.blueprint_feedback)
+        if not fb_items:
+            fb_items = [
+                ClientBlueprintFeedbackItemInput(
+                    target_type=d.target_type,  # type: ignore[arg-type]
+                    target_id=d.target_id,
+                    screen_id=d.screen_id,
+                    target_title=d.target_title,
+                    client_action=d.client_action,  # type: ignore[arg-type]
+                    client_explanation=d.client_explanation,
+                    proposed_change=d.proposed_change,
+                    requested_role_id=d.requested_role_id,
+                    requested_layout_type=d.requested_layout_type,
+                )
+                for d in brief.blueprint.feedback_items
+                if d.invitation_id == inv.id and d.is_draft
+            ]
+        if fb_items:
+            bp_service.save_client_feedback(
+                brief_record=brief,
+                blueprint=brief.blueprint,
+                invitation_id=inv.id,
+                items=fb_items,
+                is_draft=False,
+            )
 
     if inv.budget_preference is not None:
         db.delete(inv.budget_preference)
@@ -764,3 +1005,214 @@ def submit_client_questionnaire(
         mismatch_warnings=mismatch_warnings,
         message="Thank you! Your responses have been securely saved and your project brief has been updated.",
     )
+
+
+@router.post("/client-portal/{token}/blueprint", response_model=ClientBlueprintPayloadSchema)
+def fetch_client_portal_blueprint(
+    token: str,
+    payload: ClientBlueprintFetchRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ClientBlueprintPayloadSchema:
+    portal_read_limiter.check(f"bp-read:{get_client_ip(request)}:{token[:8]}")
+    inv = _resolve_invitation(db, token)
+    _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
+
+    brief = db.get(BriefRecord, inv.brief_id)
+    if brief is None:
+        raise BriefNotFoundError(inv.brief_id)
+
+    bp_service = BlueprintService()
+    bp = brief.blueprint
+    if bp is None:
+        bp = bp_service.generate_or_update_blueprint(brief_record=brief, mode="demo")
+        inv.blueprint_id = bp.id
+        db.commit()
+        db.refresh(bp)
+
+    return bp_service.to_client_payload(
+        brief_record=brief,
+        blueprint=bp,
+        invitation_id=inv.id,
+    )
+
+
+@router.post("/client-portal/{token}/blueprint/save-draft")
+def save_client_portal_blueprint_draft(
+    token: str,
+    payload: ClientBlueprintSaveDraftRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, bool | int | str]:
+    portal_submit_limiter.check(f"bp-draft:{get_client_ip(request)}:{token[:8]}")
+    inv = _resolve_invitation(db, token)
+    _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
+
+    brief = db.get(BriefRecord, inv.brief_id)
+    if brief is None or brief.blueprint is None:
+        raise BriefNotFoundError(inv.brief_id)
+
+    now_iso = _iso(_now_dt())
+    BlueprintService().save_client_feedback(
+        brief_record=brief,
+        blueprint=brief.blueprint,
+        invitation_id=inv.id,
+        items=payload.feedback_items,
+        is_draft=True,
+    )
+    _add_audit(
+        inv,
+        event_type="blueprint_draft_saved",
+        actor="client",
+        detail=f"Client saved blueprint expectation draft ({len(payload.feedback_items)} review items).",
+    )
+    db.commit()
+    return {
+        "saved": True,
+        "savedAt": now_iso,
+        "itemCount": len(payload.feedback_items),
+    }
+
+
+@router.post("/client-portal/{token}/agreement/approve", response_model=ApprovedBriefVersionSchema)
+def approve_client_portal_agreement(
+    token: str,
+    payload: ClientAgreementApproveRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ApprovedBriefVersionSchema:
+    from ..services.agreement_service import AgreementService
+
+    portal_submit_limiter.check(f"agr-client:{get_client_ip(request)}:{token[:8]}")
+    inv = _resolve_invitation(db, token)
+    _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
+
+    brief = db.get(BriefRecord, inv.brief_id)
+    if brief is None:
+        raise BriefNotFoundError(inv.brief_id)
+
+    versions = AgreementService.list_versions(db, brief.id)
+    if not versions:
+        created = AgreementService.create_version(
+            db,
+            brief=brief,
+            freelancer_id=brief.freelancer_id or "",
+            change_summary="Initial agreement snapshot for client sign-off",
+        )
+        ver_id = created.id
+    else:
+        ver_id = payload.version_id or versions[0].id
+
+    ver_rec = db.get(ApprovedBriefVersionRecord, ver_id)
+    if ver_rec is None or ver_rec.brief_id != brief.id:
+        raise EntityNotFoundError("ApprovedBriefVersion", ver_id)
+
+    res = AgreementService.record_approval(
+        db,
+        brief=brief,
+        version=ver_rec,
+        user_id=inv.id,
+        user_role="client",
+        actor_name=inv.client_name or inv.client_email,
+        ip_address=get_client_ip(request),
+    )
+    _add_audit(
+        inv,
+        event_type="agreement_approved_client",
+        actor="client",
+        detail=f"Client approved verifiable agreement v{res.version_number} (sha256={res.sha256_hash[:12]}...).",
+    )
+    db.commit()
+    return res
+
+
+# --- Scope Creep Radar: client-side change-request review --------------------------------------------
+
+
+def _client_change_request(db: Session, inv: ClientInvitationRecord, change_id: str):
+    from ..models import ChangeRequestRecord
+
+    rec = db.get(ChangeRequestRecord, change_id)
+    if rec is None or rec.brief_id != inv.brief_id:
+        raise EntityNotFoundError("ChangeRequest", change_id)
+    return rec
+
+
+@router.post("/client-portal/{token}/change-requests", response_model=list[ClientChangeRequestItemSchema])
+def list_client_change_requests(
+    token: str,
+    payload: ClientChangeRequestAccessInput,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> list[ClientChangeRequestItemSchema]:
+    """POST (not GET) so the access code / OTP travel in the body, never in URLs or logs."""
+    from ..services.scope_creep_service import ScopeCreepService
+
+    portal_read_limiter.check(f"cr-read:{get_client_ip(request)}:{token[:8]}")
+    inv = _resolve_invitation(db, token, allow_used=True)
+    _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
+    return ScopeCreepService.list_for_client(db, inv.brief_id)
+
+
+@router.post(
+    "/client-portal/{token}/change-requests/{change_id}/decision",
+    response_model=ClientChangeRequestItemSchema,
+)
+def decide_client_change_request(
+    token: str,
+    change_id: str,
+    payload: ClientChangeRequestDecisionInput,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ClientChangeRequestItemSchema:
+    from ..services.scope_creep_service import ScopeCreepService
+
+    portal_submit_limiter.check(f"cr-decide:{get_client_ip(request)}:{token[:8]}")
+    inv = _resolve_invitation(db, token, allow_used=True)
+    _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
+    brief = db.get(BriefRecord, inv.brief_id)
+    if brief is None:
+        raise BriefNotFoundError(inv.brief_id)
+    rec = _client_change_request(db, inv, change_id)
+    result = ScopeCreepService.client_decide(
+        db, brief=brief, rec=rec, client_name=inv.client_name or inv.client_email,
+        decision=payload.decision, note=payload.note,
+    )
+    _add_audit(
+        inv,
+        event_type=f"change_request_{payload.decision}",
+        actor="client",
+        detail=f"Client chose '{payload.decision}' for change request {change_id}.",
+    )
+    db.commit()
+    return result
+
+
+@router.post(
+    "/client-portal/{token}/change-requests/submit",
+    response_model=ClientChangeRequestItemSchema,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_client_change_request(
+    token: str,
+    payload: ClientChangeRequestSubmitInput,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ClientChangeRequestItemSchema:
+    """A client asks for something new; it is analysed against the approved scope for the freelancer."""
+    from ..services.scope_creep_service import ScopeCreepService
+
+    portal_submit_limiter.check(f"cr-submit:{get_client_ip(request)}:{token[:8]}")
+    inv = _resolve_invitation(db, token, allow_used=True)
+    _verify_access_and_otp(db, inv, payload.access_code, payload.otp_code)
+    brief = db.get(BriefRecord, inv.brief_id)
+    if brief is None:
+        raise BriefNotFoundError(inv.brief_id)
+    result = ScopeCreepService.submit_from_client(
+        db, brief=brief, title=payload.title, text=payload.request_text,
+        client_name=inv.client_name or inv.client_email,
+    )
+    _add_audit(inv, event_type="change_request_submitted", actor="client",
+               detail=f"Client submitted a new request ({result.id}).")
+    db.commit()
+    return result

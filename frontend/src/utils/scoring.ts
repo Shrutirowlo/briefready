@@ -82,9 +82,9 @@ export function calculateBriefScores(brief: ProjectBrief): ScoreBreakdown {
     unverifiedCount,
     unresolvedRisksCount,
     formulaNotes: [
-      'Assumption Debt combines open decision impact (High=8, Med=4, Low=2), dependency count, urgency multiplier, plus unclear/missing requirements and unresolved risks.',
-      'Brief Readiness weighs evidence-verified confirmed requirements and resolved decisions against unresolved gaps and contradictions.',
-      'Heuristic pre-build clarity indicator — updates immediately when you resolve a decision or edit requirements.',
+      'Open Decisions counts unresolved choices, unclear or missing requirements, and pending risks that should be settled before work begins.',
+      'Project Readiness reflects how many requirements are supported by clear client messages and have open questions answered.',
+      'Your scores update automatically whenever you resolve a decision or refine requirements.',
     ],
   };
 }

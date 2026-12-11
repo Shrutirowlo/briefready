@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Calculator,
   CheckCircle2,
   Clock,
   HelpCircle,
@@ -12,12 +11,32 @@ import {
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { ScoreBar } from '../components/ui/ScoreBar';
 import { ImpactBadge } from '../components/ui/StatusBadge';
+import { HelpTip } from '../components/ui/HelpTip';
 import { useBriefStore } from '../hooks/briefContext';
+import { useI18n, type TranslationKey } from '../i18n';
+
+const URGENCY_LABEL_KEYS: Record<string, TranslationKey> = {
+  immediate: 'assumptionDebt.urgencyImmediate',
+  before_build: 'assumptionDebt.urgencyBeforeBuild',
+  later: 'assumptionDebt.urgencyLater',
+};
+
+/** Render a translated sentence with a React node substituted for one `{token}` placeholder. */
+function withNode(template: string, token: string, node: ReactNode): ReactNode {
+  const [before, after = ''] = template.split(`{${token}}`);
+  return (
+    <>
+      {before}
+      {node}
+      {after}
+    </>
+  );
+}
 
 export function AssumptionDebtPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { activeBrief, getScores, resolveDecision, reopenDecision, deferDecision } =
     useBriefStore();
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
@@ -28,141 +47,150 @@ export function AssumptionDebtPage() {
   const openDecisions = activeBrief.decisions.filter((d) => d.status === 'open');
   const resolvedDecisions = activeBrief.decisions.filter((d) => d.status !== 'open');
 
-  // Transparent breakdown components matching scoring.ts
-  const impactWeights = { high: 8, medium: 4, low: 2 } as const;
-  const urgencyMultipliers = { immediate: 1.4, before_build: 1.15, later: 0.85 } as const;
-
-  const decisionBreakdown = openDecisions.map((d) => {
-    const base = impactWeights[d.impactLevel];
-    const depFactor = 1 + Math.min(d.dependencyCount, 5) * 0.2;
-    const urgFactor = urgencyMultipliers[d.urgency];
-    const points = Math.round(base * depFactor * urgFactor * 0.75 * 10) / 10;
-    return { decision: d, base, depFactor, urgFactor, points };
-  });
-
-  const decisionPointsSum = decisionBreakdown.reduce((s, x) => s + x.points, 0);
-  const unclearPoints = scores.unclearCount * 3.5;
-  const missingPoints = scores.missingCount * 5;
-  const riskPoints = scores.unresolvedRisksCount * 4;
-
   const debtBand =
-    scores.assumptionDebtScore <= 25
-      ? { label: 'Low Debt (Safe to Scope)', tone: 'success' as const }
-      : scores.assumptionDebtScore <= 50
-      ? { label: 'Moderate Debt (Clarify Key Items)', tone: 'warning' as const }
-      : { label: 'High Assumption Debt (Do Not Build Yet)', tone: 'error' as const };
+    scores.openDecisionsCount === 0
+      ? { label: t('assumptionDebt.bandAllConfirmed'), tone: 'success' as const }
+      : scores.highImpactOpenCount > 0
+      ? { label: t('assumptionDebt.bandHighImpact'), tone: 'error' as const }
+      : { label: t('assumptionDebt.bandFew'), tone: 'warning' as const };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold text-[#0C0A08]">Assumption Debt Analysis</h1>
-          <p className="text-[14px] text-[#6D6C6B] mt-1">
-            Transparent rule-based indicator of unresolved decisions, uncertainty, and downstream delivery risk for{' '}
-            <strong className="text-[#0C0A08]">{activeBrief.name}</strong>.
+          <div className="flex items-center gap-2">
+            <h1 className="text-[26px] font-semibold text-[#171b3c]">{t('assumptionDebt.title')}</h1>
+            <HelpTip
+              term={t('assumptionDebt.title')}
+              explanation={t('assumptionDebt.helpExplanation')}
+            />
+          </div>
+          <p className="text-[14px] text-[#66708f] mt-1">
+            {withNode(
+              t('assumptionDebt.subtitle'),
+              'project',
+              <strong className="text-[#171b3c]">{activeBrief.name}</strong>
+            )}
           </p>
         </div>
         <Button
           variant="secondary"
-          leftIcon={<HelpCircle className="h-4 w-4" />}
+          leftIcon={<HelpCircle className="h-4 w-4 text-[#7769d8]" />}
           onClick={() => navigate('/app/questions')}
         >
-          Generate Client Questions
+          {t('assumptionDebt.prepareQuestions')}
         </Button>
       </div>
 
-      {/* Top Meter + Formula Transparency */}
+      {/* Summary & Action Guidance */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card dark padding="lg" className="lg:col-span-5 flex flex-col justify-between space-y-5">
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#2A2827] text-[#E4F222] text-[11.5px] font-semibold uppercase tracking-wide">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[#c8c4f5] text-[11.5px] font-semibold uppercase tracking-wide">
                 <ShieldAlert className="h-3.5 w-3.5" />
-                Assumption Debt Meter
+                {t('assumptionDebt.awaitingConfirmation')}
               </span>
               <Badge tone={debtBand.tone}>{debtBand.label}</Badge>
             </div>
 
             <div className="flex items-baseline gap-2 mt-2">
               <span className="text-[48px] font-semibold text-white tabular-nums leading-none">
-                {scores.assumptionDebtScore}
+                {openDecisions.length}
               </span>
-              <span className="text-[16px] text-[#A8A4A0]">/ 100 pts</span>
-            </div>
-
-            <div className="mt-4">
-              <ScoreBar value={scores.assumptionDebtScore} tone="auto-debt" height="md" />
+              <span className="text-[15px] text-[#b4bce0]">
+                {openDecisions.length === 1
+                  ? t('assumptionDebt.decisionToConfirm')
+                  : t('assumptionDebt.decisionsToConfirm')}
+              </span>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 mt-5">
-              <div className="rounded-lg bg-[#242221] border border-[#353230] p-3">
-                <div className="text-[11px] text-[#A8A4A0]">Open Decisions</div>
+              <div className="rounded-xl bg-white/7 border border-white/12 p-3">
+                <div className="text-[11px] text-[#b4bce0]">{t('assumptionDebt.highImpact')}</div>
                 <div className="text-[18px] font-semibold text-white tabular-nums mt-0.5">
-                  {scores.openDecisionsCount}
+                  {scores.highImpactOpenCount}
                 </div>
               </div>
-              <div className="rounded-lg bg-[#242221] border border-[#353230] p-3">
-                <div className="text-[11px] text-[#A8A4A0]">Unclear + Missing</div>
-                <div className="text-[18px] font-semibold text-[#E6A23C] tabular-nums mt-0.5">
+              <div className="rounded-xl bg-white/7 border border-white/12 p-3">
+                <div className="text-[11px] text-[#b4bce0]">{t('assumptionDebt.unclearOrMissing')}</div>
+                <div className="text-[18px] font-semibold text-[#F4C46D] tabular-nums mt-0.5">
                   {scores.unclearCount + scores.missingCount}
                 </div>
               </div>
-              <div className="rounded-lg bg-[#242221] border border-[#353230] p-3">
-                <div className="text-[11px] text-[#A8A4A0]">Open Risks</div>
-                <div className="text-[18px] font-semibold text-[#D9534F] tabular-nums mt-0.5">
+              <div className="rounded-xl bg-white/7 border border-white/12 p-3">
+                <div className="text-[11px] text-[#b4bce0]">{t('assumptionDebt.openConcerns')}</div>
+                <div className="text-[18px] font-semibold text-[#F28B82] tabular-nums mt-0.5">
                   {scores.unresolvedRisksCount}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="rounded-lg bg-[#242221] border border-[#353230] p-3 text-[12px] text-[#B5B1AD] flex items-start gap-2">
-            <Info className="h-4 w-4 text-[#E4F222] shrink-0 mt-0.5" />
+          <div className="rounded-xl bg-white/7 border border-white/12 p-3 text-[12px] text-[#c3cae8] flex items-start gap-2">
+            <Info className="h-4 w-4 text-[#b5aeff] shrink-0 mt-0.5" />
             <span>
-              This is a deterministic heuristic indicator calculated from visible project gaps—not a statistically validated probability or delivery forecast.
+              {t('assumptionDebt.earlyResolutionNote')}
             </span>
           </div>
         </Card>
 
-        {/* Transparent Rule-Based Calculation */}
-        <Card padding="lg" className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[16.5px] font-semibold text-[#0C0A08] flex items-center gap-2">
-              <Calculator className="h-4 w-4" />
-              How This Score Is Calculated
+        {/* Freelancer-friendly Breakdown & Next Steps */}
+        <Card padding="lg" className="lg:col-span-7 flex flex-col justify-between space-y-4">
+          <div className="space-y-2">
+            <h2 className="text-[16.5px] font-semibold text-[#171b3c]">
+              {t('assumptionDebt.stillNeedsTitle')}
             </h2>
-            <Badge tone="neutral">Rule-Based Formula</Badge>
+            <p className="text-[13px] text-[#66708f]">
+              {t('assumptionDebt.stillNeedsDescription')}
+            </p>
           </div>
 
-          <div className="rounded-lg bg-[#F4F2F0] border border-[#D2CECB] p-3.5 font-mono text-[12px] text-[#0C0A08] leading-relaxed">
-            Debt = min(100, round( (Open Decisions × 0.75) + (Unclear × 3.5) + (Missing × 5.0) + (Unresolved Risks × 4.0) ))
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
-            <div className="rounded-lg border border-[#EEECE8] p-3 space-y-1">
-              <div className="flex justify-between">
-                <span className="text-[#6D6C6B]">Open Decisions Burden</span>
-                <span className="font-semibold tabular-nums">{decisionPointsSum.toFixed(1)} pts</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13px]">
+            <div className="rounded-xl border border-[#e6e9f7] bg-white/60 p-3.5 space-y-1">
+              <div className="text-[12px] text-[#66708f]">{t('assumptionDebt.awaitingConfirmation')}</div>
+              <div className="text-[20px] font-semibold text-[#171b3c] tabular-nums">
+                {openDecisions.length}
               </div>
-              <p className="text-[11.5px] text-[#6D6C6B]">
-                Each decision = Impact (High=8, Med=4, Low=2) × (1 + 0.2×deps) × Urgency (1.4 / 1.15 / 0.85) × 0.75
+              <p className="text-[11.5px] text-[#66708f]">
+                {t('assumptionDebt.awaitingExample')}
               </p>
             </div>
 
-            <div className="rounded-lg border border-[#EEECE8] p-3 space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-[#6D6C6B]">Unclear Reqs ({scores.unclearCount} × 3.5)</span>
-                <span className="font-semibold tabular-nums">{unclearPoints.toFixed(1)} pts</span>
+            <div className="rounded-xl border border-[#e6e9f7] bg-white/60 p-3.5 space-y-1">
+              <div className="text-[12px] text-[#66708f]">{t('assumptionDebt.unclearOrMissing')}</div>
+              <div className="text-[20px] font-semibold text-[#E6A23C] tabular-nums">
+                {scores.unclearCount + scores.missingCount}
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#6D6C6B]">Missing Reqs ({scores.missingCount} × 5.0)</span>
-                <span className="font-semibold tabular-nums">{missingPoints.toFixed(1)} pts</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#6D6C6B]">Open Risks ({scores.unresolvedRisksCount} × 4.0)</span>
-                <span className="font-semibold tabular-nums">{riskPoints.toFixed(1)} pts</span>
-              </div>
+              <p className="text-[11.5px] text-[#66708f]">
+                {t('assumptionDebt.unclearExample')}
+              </p>
             </div>
+
+            <div className="rounded-xl border border-[#e6e9f7] bg-white/60 p-3.5 space-y-1">
+              <div className="text-[12px] text-[#66708f]">{t('assumptionDebt.openConcerns')}</div>
+              <div className="text-[20px] font-semibold text-[#D9534F] tabular-nums">
+                {scores.unresolvedRisksCount}
+              </div>
+              <p className="text-[11.5px] text-[#66708f]">
+                {t('assumptionDebt.concernsExample')}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] px-3.5 py-2.5 text-[12.5px] text-[#414b70]">
+            <strong className="text-[#171b3c]">{t('assumptionDebt.nextStep')} </strong>
+            {withNode(
+              t('assumptionDebt.nextStepBody', { client: activeBrief.clientName }),
+              'link',
+              <button
+                type="button"
+                onClick={() => navigate('/app/questions')}
+                className="font-semibold text-[#5148a9] hover:underline cursor-pointer"
+              >
+                {t('assumptionDebt.questionsForClient')}
+              </button>
+            )}
           </div>
         </Card>
       </div>
@@ -170,48 +198,49 @@ export function AssumptionDebtPage() {
       {/* Interactive Decisions Queue */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-semibold text-[#0C0A08] flex items-center gap-2">
+          <h2 className="text-[17px] font-semibold text-[#171b3c] flex items-center gap-2">
             <Clock className="h-4 w-4 text-[#E6A23C]" />
-            Open Unresolved Decisions ({openDecisions.length})
+            {t('assumptionDebt.queueTitle', { count: openDecisions.length })}
           </h2>
-          <span className="text-[12.5px] text-[#6D6C6B]">
-            Enter a confirmed decision below to lower Assumption Debt immediately
+          <span className="text-[12.5px] text-[#66708f]">
+            {t('assumptionDebt.queueHint')}
           </span>
         </div>
 
         {openDecisions.length === 0 ? (
-          <Card padding="lg" className="bg-[#EAF7F0] border-[#BCE6CE] text-center">
+          <Card padding="lg" className="!bg-[#EAF7F0]/90 !border-[#BCE6CE] text-center">
             <CheckCircle2 className="h-7 w-7 text-[#18A957] mx-auto mb-2" />
             <div className="text-[15px] font-semibold text-[#117A40]">
-              Zero Open Decisions Remaining
+              {t('assumptionDebt.zeroOpenTitle')}
             </div>
             <p className="text-[13px] text-[#117A40]/90 mt-1">
-              All architectural and scope decisions for {activeBrief.name} have been addressed.
+              {t('assumptionDebt.zeroOpenDescription', { project: activeBrief.name })}
             </p>
           </Card>
         ) : (
           <div className="space-y-3">
-            {decisionBreakdown.map(({ decision, points }) => (
+            {openDecisions.map((decision) => (
               <Card key={decision.id} padding="md" className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <ImpactBadge level={decision.impactLevel} />
-                      <Badge tone="neutral">{decision.urgency.replace('_', ' ')}</Badge>
-                      <Badge tone="warning">+{points} debt pts</Badge>
-                      <span className="text-[12px] text-[#6D6C6B]">
-                        {decision.dependencyCount}{' '}
-                        {decision.dependencyCount === 1 ? 'dependency' : 'dependencies'} ·{' '}
+                      <Badge tone="neutral">
+                        {URGENCY_LABEL_KEYS[decision.urgency]
+                          ? t(URGENCY_LABEL_KEYS[decision.urgency])
+                          : decision.urgency.replace('_', ' ')}
+                      </Badge>
+                      <span className="text-[12px] text-[#66708f]">
                         {decision.affectedComponent}
                       </span>
                     </div>
-                    <h3 className="text-[15.5px] font-semibold text-[#0C0A08]">{decision.title}</h3>
-                    <p className="text-[13px] text-[#4B4947]">{decision.description}</p>
+                    <h3 className="text-[15.5px] font-semibold text-[#171b3c]">{decision.title}</h3>
+                    <p className="text-[13px] text-[#414b70]">{decision.description}</p>
                   </div>
                 </div>
 
-                <div className="rounded-lg bg-[#F4F2F0] px-3 py-2 text-[12.5px] text-[#3F3E3C]">
-                  <strong className="text-[#0C0A08]">Recommended Action: </strong>
+                <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] px-3 py-2 text-[12.5px] text-[#414b70]">
+                  <strong className="text-[#171b3c]">{t('assumptionDebt.recommendedAction')} </strong>
                   {decision.recommendedAction}
                 </div>
 
@@ -222,8 +251,8 @@ export function AssumptionDebtPage() {
                     onChange={(e) =>
                       setAnswerDrafts((prev) => ({ ...prev, [decision.id]: e.target.value }))
                     }
-                    placeholder="Record decision or leave blank to accept recommended action..."
-                    className="flex-1 h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px] focus:outline-none focus:bg-white focus:border-[#1A1919]"
+                    placeholder={t('assumptionDebt.answerPlaceholder')}
+                    className="flex-1 h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                   />
                   <div className="flex items-center gap-2">
                     <Button
@@ -231,7 +260,7 @@ export function AssumptionDebtPage() {
                       size="sm"
                       onClick={() => void deferDecision(activeBrief.id, decision.id)}
                     >
-                      Defer
+                      {t('assumptionDebt.defer')}
                     </Button>
                     <Button
                       variant="primary"
@@ -244,7 +273,7 @@ export function AssumptionDebtPage() {
                         );
                       }}
                     >
-                      Resolve Decision
+                      {t('assumptionDebt.resolveDecision')}
                     </Button>
                   </div>
                 </div>
@@ -257,26 +286,28 @@ export function AssumptionDebtPage() {
       {/* Resolved / Deferred History */}
       {resolvedDecisions.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-[16px] font-semibold text-[#0C0A08]">
-            Resolved & Deferred Decisions ({resolvedDecisions.length})
+          <h2 className="text-[16px] font-semibold text-[#171b3c]">
+            {t('assumptionDebt.historyTitle', { count: resolvedDecisions.length })}
           </h2>
           <div className="space-y-2.5">
             {resolvedDecisions.map((decision) => (
-              <Card key={decision.id} padding="md" className="bg-[#FAF9F7]">
+              <Card key={decision.id} padding="md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <Badge tone={decision.status === 'answered' ? 'success' : 'neutral'}>
-                        {decision.status === 'answered' ? 'Resolved' : 'Deferred'}
+                        {decision.status === 'answered'
+                          ? t('assumptionDebt.statusResolved')
+                          : t('assumptionDebt.statusDeferred')}
                       </Badge>
-                      <span className="text-[12px] text-[#6D6C6B]">
+                      <span className="text-[12px] text-[#66708f]">
                         {decision.affectedComponent}
                       </span>
                     </div>
-                    <h3 className="text-[14.5px] font-semibold text-[#0C0A08]">{decision.title}</h3>
+                    <h3 className="text-[14.5px] font-semibold text-[#171b3c]">{decision.title}</h3>
                     {decision.resolvedAnswer && (
                       <p className="text-[13px] text-[#117A40] mt-1">
-                        Decision: {decision.resolvedAnswer}
+                        {t('assumptionDebt.decisionLabel', { answer: decision.resolvedAnswer })}
                       </p>
                     )}
                   </div>
@@ -286,7 +317,7 @@ export function AssumptionDebtPage() {
                     leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
                     onClick={() => void reopenDecision(activeBrief.id, decision.id)}
                   >
-                    Reopen
+                    {t('assumptionDebt.reopen')}
                   </Button>
                 </div>
               </Card>

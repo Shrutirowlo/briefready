@@ -5,6 +5,7 @@ from typing import Literal
 
 from ..exceptions import GeminiAPIError, GeminiUnavailableError
 from ..schemas import ProjectBriefSchema, ScopeScenarioSchema
+from .evidence_service import EvidenceService
 from .gemini_service import GeminiService
 
 
@@ -44,6 +45,13 @@ class ComparisonService:
                 original_summary=original_summary,
                 proposed_change=proposed_change,
             )
+            added, removed, modified = EvidenceService.verify_scope_comparison(
+                original_summary=original_summary,
+                proposed_change=proposed_change,
+                added=output.added_requirements,
+                removed=output.removed_requirements,
+                modified=output.modified_requirements,
+            )
             return ScopeScenarioSchema(
                 id=_uid("sc"),
                 title=title.strip(),
@@ -51,9 +59,9 @@ class ComparisonService:
                 proposed_change=proposed_change.strip(),
                 created_at=now,
                 status="proposed",
-                added_requirements=output.added_requirements,
-                removed_requirements=output.removed_requirements,
-                modified_requirements=output.modified_requirements,
+                added_requirements=added,
+                removed_requirements=removed,
+                modified_requirements=modified,
                 affected_components=output.affected_components,
                 dependencies=output.dependencies,
                 new_decisions_required=output.new_decisions_required,
@@ -71,6 +79,13 @@ class ComparisonService:
                     original_summary=original_summary,
                     proposed_change=proposed_change,
                 )
+                added, removed, modified = EvidenceService.verify_scope_comparison(
+                    original_summary=original_summary,
+                    proposed_change=proposed_change,
+                    added=output.added_requirements,
+                    removed=output.removed_requirements,
+                    modified=output.modified_requirements,
+                )
                 return ScopeScenarioSchema(
                     id=_uid("sc"),
                     title=title.strip(),
@@ -78,9 +93,9 @@ class ComparisonService:
                     proposed_change=proposed_change.strip(),
                     created_at=now,
                     status="proposed",
-                    added_requirements=output.added_requirements,
-                    removed_requirements=output.removed_requirements,
-                    modified_requirements=output.modified_requirements,
+                    added_requirements=added,
+                    removed_requirements=removed,
+                    modified_requirements=modified,
                     affected_components=output.affected_components,
                     dependencies=output.dependencies,
                     new_decisions_required=output.new_decisions_required,

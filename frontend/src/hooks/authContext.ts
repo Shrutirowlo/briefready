@@ -35,6 +35,7 @@ export interface AuthContextValue {
   logout: () => Promise<void>;
   refreshAuth: () => Promise<void>;
   updateProfile: (input: ProfileUpdateInput) => Promise<AuthStateResponse>;
+  updateOnboardingStatus: (completed: boolean) => Promise<AuthStateResponse>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

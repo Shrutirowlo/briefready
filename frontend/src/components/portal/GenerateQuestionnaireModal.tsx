@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useBriefStore } from '../../hooks/briefContext';
+import { useI18n } from '../../i18n';
 import { createInvitationApi, revokeInvitationApi } from '../../services/api';
 import type { CreateInvitationResponse, ProjectBrief } from '../../types/brief';
 import { Badge } from '../ui/Badge';
@@ -34,10 +35,12 @@ export function GenerateQuestionnaireModal({
   onRevoked,
 }: GenerateQuestionnaireModalProps) {
   const { settings, showToast } = useBriefStore();
+  const { t, formatDate } = useI18n();
 
   const [clientEmail, setClientEmail] = useState('');
   const [expiresInDays, setExpiresInDays] = useState(14);
   const [requireOtp, setRequireOtp] = useState(false);
+  const [includeBlueprint, setIncludeBlueprint] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const [revokedDone, setRevokedDone] = useState(false);
@@ -49,24 +52,21 @@ export function GenerateQuestionnaireModal({
 
   const fullUrl = created ? `${window.location.origin}${created.portalPath}` : '';
 
-  const formatDateTime = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString('en-US', {
+  const formatDateTime = (iso: string) =>
+    formatDate(iso, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
     });
-  };
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setRevokedDone(false);
     if (requireOtp && !clientEmail.trim()) {
-      setErrorMsg('Please enter the client email address when Email OTP verification is enabled.');
+      setErrorMsg(t('questionnaireModal.otpEmailRequired'));
       return;
     }
     setIsGenerating(true);
@@ -75,13 +75,14 @@ export function GenerateQuestionnaireModal({
         clientEmail: clientEmail.trim() || undefined,
         expiresInDays,
         requireEmailOtp: requireOtp && Boolean(clientEmail.trim()),
+        includeBlueprint,
         mode: settings.preferredAnalysisMode,
       });
       setCreated(res);
       onCreated?.(res);
-      showToast('Client invitation created and saved.', 'success');
+      showToast(t('questionnaireModal.toastCreated'), 'success');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate client invitation.');
+      setErrorMsg(err instanceof Error ? err.message : t('questionnaireModal.errorGenerate'));
     } finally {
       setIsGenerating(false);
     }
@@ -95,9 +96,9 @@ export function GenerateQuestionnaireModal({
       await revokeInvitationApi(brief.id, created.invitation.id);
       setRevokedDone(true);
       onRevoked?.();
-      showToast('Invitation revoked.', 'info');
+      showToast(t('questionnaireModal.toastRevoked'), 'info');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to revoke invitation.');
+      setErrorMsg(err instanceof Error ? err.message : t('questionnaireModal.errorRevoke'));
     } finally {
       setIsRevoking(false);
     }
@@ -106,11 +107,11 @@ export function GenerateQuestionnaireModal({
   const copyText = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopyFeedback(`${label} copied to clipboard`);
-      showToast(`${label} copied.`, 'success');
+      setCopyFeedback(t('questionnaireModal.copiedFeedback', { label }));
+      showToast(t('questionnaireModal.copiedToast', { label }), 'success');
       window.setTimeout(() => setCopyFeedback(null), 2500);
     } catch {
-      showToast('Copy failed — please select and copy manually.', 'warning');
+      showToast(t('questionnaireModal.copyFailed'), 'warning');
     }
   };
 
@@ -123,27 +124,27 @@ export function GenerateQuestionnaireModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C0A08]/50 backdrop-blur-[2px]">
-      <Card padding="lg" className="w-full max-w-xl max-h-[92vh] overflow-y-auto space-y-5">
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EEECE8]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171b3c]/35 backdrop-blur-sm">
+      <Card padding="lg" className="w-full max-w-xl max-h-[92vh] overflow-y-auto space-y-5 !bg-white/90">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e6e9f7]">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
-              {created ? 'CLIENT INVITATION CREATED' : 'CLIENT CLARIFICATION PORTAL'}
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7267c8]">
+              {created ? t('questionnaireModal.eyebrowCreated') : t('questionnaireModal.eyebrowNew')}
             </span>
-            <h2 className="text-[19px] font-semibold text-[#0C0A08] mt-1">
-              {created ? brief.name : 'Invite Client to Clarify Requirements'}
+            <h2 className="text-[19px] font-semibold text-[#171b3c] mt-1">
+              {created ? brief.name : t('questionnaireModal.title')}
             </h2>
-            <p className="text-[13px] text-[#6D6C6B] mt-0.5">
+            <p className="text-[13px] text-[#66708f] mt-0.5">
               {created
-                ? `Share this one-time link and access code with ${brief.clientName}.`
-                : `Generate a secure, expiring onboarding link for ${brief.clientName}.`}
+                ? t('questionnaireModal.subtitleCreated', { clientName: brief.clientName })
+                : t('questionnaireModal.subtitleNew', { clientName: brief.clientName })}
             </p>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-[#6D6C6B] hover:bg-[#EEECE8] cursor-pointer"
-            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-[#66708f] hover:bg-[#eef1ff] hover:text-[#171b3c] cursor-pointer"
+            aria-label={t('questionnaireModal.closeModal')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -152,73 +153,90 @@ export function GenerateQuestionnaireModal({
         {!created ? (
           <form onSubmit={handleGenerate} className="space-y-4">
             {errorMsg && (
-              <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
+              <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
                 {errorMsg}
               </div>
             )}
 
-            <div className="rounded-lg bg-[#FAF9F7] border border-[#EEECE8] p-3.5 text-[12.5px] text-[#4B4947] space-y-1">
-              <div className="font-semibold text-[#0C0A08] flex items-center gap-1.5">
+            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5 text-[12.5px] text-[#414b70] space-y-1">
+              <div className="font-semibold text-[#171b3c] flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-[#18A957]" />
-                Client Privacy & Security
+                {t('questionnaireModal.privacyTitle')}
               </div>
               <p>
-                Clients only see tailored clarification questions, feature priority selections, and budget preferences. Internal developer notes and raw scores stay private.
+                {t('questionnaireModal.privacyBody')}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
-                  Client Email (Optional)
+                <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  {t('questionnaireModal.clientEmailLabel')}
                 </label>
                 <input
                   type="email"
                   value={clientEmail}
                   onChange={(e) => setClientEmail(e.target.value)}
-                  placeholder="client@company.com"
-                  className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                  placeholder="client@company.com" // i18n-ignore -- sample email address
+                  className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 />
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
-                  Invitation Expiry
+                <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  {t('questionnaireModal.expiryLabel')}
                 </label>
                 <select
                   value={expiresInDays}
                   onChange={(e) => setExpiresInDays(Number(e.target.value))}
-                  className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                  className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 >
-                  <option value={1}>1 day (24 hours)</option>
-                  <option value={7}>7 days</option>
-                  <option value={14}>14 days (Recommended)</option>
-                  <option value={30}>30 days</option>
+                  <option value={1}>{t('questionnaireModal.expiryOneDay')}</option>
+                  <option value={7}>{t('common.days', { count: 7 })}</option>
+                  <option value={14}>{t('questionnaireModal.expiryRecommended', { count: 14 })}</option>
+                  <option value={30}>{t('common.days', { count: 30 })}</option>
                 </select>
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#D2CECB] bg-[#F4F2F0]/60 cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#d6dbf3] bg-[#f4f6ff]/60 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeBlueprint}
+                onChange={(e) => setIncludeBlueprint(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#7769d8]"
+              />
+              <div className="text-[12.5px]">
+                <div className="font-semibold text-[#171b3c]">
+                  {t('questionnaireModal.blueprintTitle')}
+                </div>
+                <p className="text-[#66708f]">
+                  {t('questionnaireModal.blueprintBody')}
+                </p>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#d6dbf3] bg-[#f4f6ff]/60 cursor-pointer">
               <input
                 type="checkbox"
                 checked={requireOtp}
                 onChange={(e) => setRequireOtp(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#1A1919]"
+                className="mt-0.5 h-4 w-4 accent-[#7769d8]"
               />
               <div className="text-[12.5px]">
-                <div className="font-semibold text-[#0C0A08] flex items-center gap-1.5">
-                  <MailCheck className="h-3.5 w-3.5" />
-                  Require Email OTP Verification
+                <div className="font-semibold text-[#171b3c] flex items-center gap-1.5">
+                  <MailCheck className="h-3.5 w-3.5 text-[#7769d8]" />
+                  {t('questionnaireModal.otpTitle')}
                 </div>
-                <p className="text-[#6D6C6B]">
-                  Adds a 6-digit email verification code check on top of the cryptographic URL token and one-time access code.
+                <p className="text-[#66708f]">
+                  {t('questionnaireModal.otpBody')}
                 </p>
               </div>
             </label>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={handleClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -232,20 +250,20 @@ export function GenerateQuestionnaireModal({
                   )
                 }
               >
-                {isGenerating ? 'Generating Invitation...' : 'Generate Invitation'}
+                {isGenerating ? t('questionnaireModal.generatingInvitation') : t('questionnaireModal.generateInvitation')}
               </Button>
             </div>
           </form>
         ) : (
           <div className="space-y-4">
             {errorMsg && (
-              <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
+              <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834]">
                 {errorMsg}
               </div>
             )}
 
             {copyFeedback && (
-              <div className="rounded-lg bg-[#EAF7F0] border border-[#BCE6CE] px-3.5 py-2 text-[12.5px] font-medium text-[#117A40] flex items-center gap-2">
+              <div className="rounded-xl bg-[#EAF7F0] border border-[#BCE6CE] px-3.5 py-2 text-[12.5px] font-medium text-[#117A40] flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0" />
                 <span>{copyFeedback}</span>
               </div>
@@ -253,21 +271,21 @@ export function GenerateQuestionnaireModal({
 
             {revokedDone ? (
               <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-4 text-[13px] text-[#A83834]">
-                This invitation has been revoked. The client can no longer open or submit using this link.
+                {t('questionnaireModal.revokedNotice')}
               </div>
             ) : (
-              <div className="rounded-xl bg-[#1A1919] text-white p-4 space-y-4">
+              <div className="rounded-2xl br-glass-dark text-white p-4 space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <Badge tone="lime">Pending</Badge>
-                  <span className="text-[12px] text-[#A8A4A0]">
-                    Expires {formatDateTime(created.invitation.expiresAt)}
+                  <Badge tone="lime">{t('common.statusPending')}</Badge>
+                  <span className="text-[12px] text-[#b4bce0]">
+                    {t('questionnaireModal.expiresOn', { date: formatDateTime(created.invitation.expiresAt) })}
                   </span>
                 </div>
 
                 <div>
-                  <div className="text-[11px] text-[#A8A4A0] mb-1">Client Invitation Link</div>
+                  <div className="text-[11px] text-[#b4bce0] mb-1">{t('questionnaireModal.invitationLinkHeading')}</div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 bg-[#242221] border border-[#353230] rounded-lg px-3 py-2 text-[12px] text-white break-all">
+                    <code className="flex-1 bg-white/8 border border-white/15 rounded-xl px-3 py-2 text-[12px] text-white break-all">
                       {fullUrl}
                     </code>
                     <Button
@@ -275,18 +293,18 @@ export function GenerateQuestionnaireModal({
                       size="sm"
                       variant="secondary"
                       leftIcon={<Copy className="h-3.5 w-3.5" />}
-                      onClick={() => void copyText(fullUrl, 'Invitation link')}
+                      onClick={() => void copyText(fullUrl, t('questionnaireModal.invitationLinkLabel'))}
                     >
-                      Copy Link
+                      {t('common.copyLink')}
                     </Button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#2E2C2A]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/12">
                   <div className="flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-[#E4F222]" />
-                    <span className="text-[12.5px] text-[#A8A4A0]">One-Time Access Code:</span>
-                    <code className="px-2.5 py-1 rounded bg-[#E4F222] text-[#0C0A08] font-mono font-bold text-[14px] tracking-widest">
+                    <KeyRound className="h-4 w-4 text-[#b5aeff]" />
+                    <span className="text-[12.5px] text-[#b4bce0]">{t('questionnaireModal.oneTimeAccessCode')}</span>
+                    <code className="px-2.5 py-1 rounded-lg bg-[#7769d8] text-white font-mono font-bold text-[14px] tracking-widest">
                       {created.accessCode}
                     </code>
                   </div>
@@ -295,9 +313,9 @@ export function GenerateQuestionnaireModal({
                     size="sm"
                     variant="secondary"
                     leftIcon={<Copy className="h-3.5 w-3.5" />}
-                    onClick={() => void copyText(created.accessCode, 'Access code')}
+                    onClick={() => void copyText(created.accessCode, t('questionnaireModal.accessCodeLabel'))}
                   >
-                    Copy Access Code
+                    {t('questionnaireModal.copyAccessCode')}
                   </Button>
                 </div>
               </div>
@@ -315,22 +333,22 @@ export function GenerateQuestionnaireModal({
                       leftIcon={<XCircle className="h-3.5 w-3.5" />}
                       onClick={() => void handleRevoke()}
                     >
-                      {isRevoking ? 'Revoking...' : 'Revoke Invitation'}
+                      {isRevoking ? t('questionnaireModal.revoking') : t('questionnaireModal.revokeInvitation')}
                     </Button>
                     <a
                       href={created.portalPath}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#D2CECB] bg-white hover:bg-[#EEECE8] text-[13px] font-medium text-[#0C0A08]"
+                      className="br-glass-btn inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#d6dbf3] bg-white/75 hover:bg-white text-[13px] font-medium text-[#171b3c]"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      Open Portal
+                      <ExternalLink className="h-3.5 w-3.5 text-[#7769d8]" />
+                      {t('questionnaireModal.openPortal')}
                     </a>
                   </>
                 )}
               </div>
               <Button type="button" variant="primary" size="sm" onClick={handleClose}>
-                Done
+                {t('questionnaireModal.done')}
               </Button>
             </div>
           </div>

@@ -1,24 +1,44 @@
 from datetime import datetime, timedelta, timezone
+import email
+from email import policy
+import re
+import socket
+import threading
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
+from app.config import Settings
 from app.database import Base, get_db
 from app.main import create_app
-from app.models import ClientInvitationRecord, FreelancerRecord, QuestionnaireRecord, SessionRecord
+from app.models import (
+    EmailOtpChallengeRecord,
+    ClientInvitationRecord,
+    FreelancerRecord,
+    PasswordResetRecord,
+    QuestionnaireRecord,
+    SessionRecord,
+)
 from app.rate_limit import (
     auth_limiter,
+    password_reset_limiter,
     portal_auth_limiter,
     portal_read_limiter,
     portal_submit_limiter,
 )
+from app.security import hash_secret
+
+from smtp_helpers import LocalSmtpCaptureServer, extract_otp_from_raw_email
 
 
 @pytest.fixture()
 def app_and_session(tmp_path):
     auth_limiter.reset()
+    password_reset_limiter.reset()
     portal_read_limiter.reset()
     portal_auth_limiter.reset()
     portal_submit_limiter.reset()
@@ -256,10 +276,48 @@ def test_complete_two_system_workflow_and_cross_account_isolation(app_and_sessio
         assert approve_res.json()["developerReviewStatus"] == "approved"
 
 
+_LocalSmtpCaptureServer = LocalSmtpCaptureServer
+
+
+def _otp_reset_flow(tc, email_addr: str, raw_email: str) -> str:
+    """Extract the emailed OTP, verify it and return the short-lived reset token."""
+    otp = extract_otp_from_raw_email(raw_email)
+    verify = tc.post("/api/auth/forgot-password/verify-otp", json={"email": email_addr, "otp": otp})
+    assert verify.status_code == 200, verify.text
+    body = verify.json()
+    assert body["verified"] is True
+    return body["resetToken"]
+
+
+def _extract_reset_token_from_raw_email(raw_mime: str) -> str:
+    msg = email.message_from_string(raw_mime, policy=policy.default)
+    html_part = msg.get_body(preferencelist=("html",))
+    assert html_part is not None
+    html_text = html_part.get_content()
+    assert "Reset Password" in html_text
+    match = re.search(r'href="([^"]+/reset-password\?token=[^"]+)"', html_text)
+    assert match is not None
+    url = match.group(1)
+    parsed = urlparse(url)
+    tokens = parse_qs(parsed.query).get("token")
+    assert tokens and len(tokens[0]) >= 20
+    return tokens[0]
+
+
 def test_forgot_password_session_expiry_and_failed_attempt_lockout(app_and_session):
     app, TestingSessionLocal = app_and_session
 
-    with TestClient(app) as tc:
+    with _LocalSmtpCaptureServer() as smtp_srv, TestClient(app) as tc:
+        smtp_settings = Settings(
+            _env_file=None,
+            smtp_host="127.0.0.1",
+            smtp_port=smtp_srv.port,
+            smtp_username="",
+            smtp_password="",
+            smtp_from_email="security@briefready.test",
+            smtp_use_tls=False,
+            frontend_url="http://localhost:5173",
+        )
         reg = tc.post(
             "/api/auth/register",
             json={
@@ -292,12 +350,30 @@ def test_forgot_password_session_expiry_and_failed_attempt_lockout(app_and_sessi
         locked = tc.post(f"/api/client-portal/{token}/verify", json={"accessCode": "WRONG1"})
         assert locked.status_code == 429
 
-        # Forgot password -> reset password -> old session invalidated -> login with new password
-        forgot = tc.post("/api/auth/forgot-password", json={"email": "devon@brooks.io"})
+        # Forgot password sends real email over SMTP & NEVER exposes token in response
+        with patch("app.services.email_service.get_settings", return_value=smtp_settings):
+            forgot = tc.post("/api/auth/forgot-password", json={"email": "devon@brooks.io"})
         assert forgot.status_code == 200
-        reset_token = forgot.json()["simulatedResetToken"]
-        assert reset_token is not None
+        forgot_body = forgot.json()
+        assert forgot_body["accepted"] is True
+        assert forgot_body["resendAvailableInSeconds"] == 60
+        assert forgot_body["otpExpiresInSeconds"] == 600
+        assert forgot_body.get("devOtpPreview") is None
+        assert "simulatedResetToken" not in forgot_body
+        assert len(smtp_srv.messages) == 1
+        otp_code = extract_otp_from_raw_email(smtp_srv.messages[0])
+        assert otp_code not in forgot.text
+        reset_token = _otp_reset_flow(tc, "devon@brooks.io", smtp_srv.messages[0])
 
+        # Verify only hash is stored in DB
+        with TestingSessionLocal() as db:
+            rec = db.scalars(select(PasswordResetRecord)).first()
+            assert rec is not None
+            assert rec.token_hash == hash_secret(reset_token)
+            assert rec.token_hash != reset_token
+            assert rec.used_at is None
+
+        # Reset password -> old session invalidated -> reuse blocked -> login with new password
         reset = tc.post(
             "/api/auth/reset-password",
             json={
@@ -309,7 +385,24 @@ def test_forgot_password_session_expiry_and_failed_attempt_lockout(app_and_sessi
         assert reset.status_code == 200
         assert tc.get("/api/auth/me").status_code == 401
 
-        # Re-login with new password
+        # Reusing the same token must fail
+        reuse = tc.post(
+            "/api/auth/reset-password",
+            json={
+                "token": reset_token,
+                "newPassword": "AnotherPass2027!",
+                "confirmPassword": "AnotherPass2027!",
+            },
+        )
+        assert reuse.status_code == 401
+
+        # Old password must fail; new password succeeds
+        old_login = tc.post(
+            "/api/auth/login",
+            json={"email": "devon@brooks.io", "password": "InitialPass99!", "rememberMe": False},
+        )
+        assert old_login.status_code == 401
+
         relogin = tc.post(
             "/api/auth/login",
             json={"email": "devon@brooks.io", "password": "UpdatedPass2027!", "rememberMe": False},
@@ -326,3 +419,184 @@ def test_forgot_password_session_expiry_and_failed_attempt_lockout(app_and_sessi
             db.commit()
 
         assert tc.get("/api/auth/me").status_code == 401
+
+
+def test_password_reset_security_expiry_enumeration_and_rate_limit(app_and_session):
+    app, TestingSessionLocal = app_and_session
+
+    with _LocalSmtpCaptureServer() as smtp_srv, TestClient(app) as tc:
+        smtp_settings = Settings(
+            _env_file=None,
+            smtp_host="127.0.0.1",
+            smtp_port=smtp_srv.port,
+            smtp_username="",
+            smtp_password="",
+            smtp_from_email="security@briefready.test",
+            smtp_use_tls=False,
+            frontend_url="http://localhost:5173",
+        )
+        tc.post(
+            "/api/auth/register",
+            json={
+                "fullName": "Nora Lin",
+                "email": "nora@lin.studio",
+                "password": "StartPass2027!",
+                "confirmPassword": "StartPass2027!",
+            },
+        )
+
+        # Unregistered email returns identical generic message and sends NO email
+        with patch("app.services.email_service.get_settings", return_value=smtp_settings):
+            unknown_res = tc.post("/api/auth/forgot-password", json={"email": "nobody@unknown.test"})
+        assert unknown_res.status_code == 200
+        unknown_body = unknown_res.json()
+        assert unknown_body["accepted"] is True
+        assert len(smtp_srv.messages) == 0
+
+        # Registered email triggers email, then expire token in DB
+        with patch("app.services.email_service.get_settings", return_value=smtp_settings):
+            reg_res = tc.post("/api/auth/forgot-password", json={"email": "nora@lin.studio"})
+        assert reg_res.status_code == 200
+        # Identical response body for known and unknown addresses (no account enumeration)
+        assert reg_res.json() == unknown_body
+        assert len(smtp_srv.messages) == 1
+        expired_token = _otp_reset_flow(tc, "nora@lin.studio", smtp_srv.messages[0])
+
+        with TestingSessionLocal() as db:
+            rec = db.scalars(
+                select(PasswordResetRecord).where(
+                    PasswordResetRecord.token_hash == hash_secret(expired_token)
+                )
+            ).first()
+            assert rec is not None
+            rec.expires_at = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
+            db.commit()
+
+        exp_attempt = tc.post(
+            "/api/auth/reset-password",
+            json={
+                "token": expired_token,
+                "newPassword": "NewPass2027!",
+                "confirmPassword": "NewPass2027!",
+            },
+        )
+        assert exp_attempt.status_code == 401
+
+        # Rate limit triggers 429 after 5 total forgot-password requests from same IP
+        with patch("app.services.email_service.get_settings", return_value=smtp_settings):
+            for idx in range(3):
+                r = tc.post("/api/auth/forgot-password", json={"email": f"other{idx}@example.com"})
+                assert r.status_code == 200
+            limited = tc.post("/api/auth/forgot-password", json={"email": "other9@example.com"})
+        assert limited.status_code == 429
+
+
+def test_forgot_password_reports_unconfigured_and_failed_smtp_honestly(app_and_session):
+    app, TestingSessionLocal = app_and_session
+    password_reset_limiter.reset()
+
+    with TestClient(app) as tc:
+        tc.post(
+            "/api/auth/register",
+            json={
+                "fullName": "Mia Patel",
+                "email": "mia@patel.dev",
+                "password": "StartPass2027!",
+                "confirmPassword": "StartPass2027!",
+            },
+        )
+
+        # 1. Unconfigured SMTP must return 503 (never falsely report email sent)
+        unconfigured = Settings(_env_file=None, smtp_host="")
+        with patch("app.services.email_service.get_settings", return_value=unconfigured):
+            res_unconf = tc.post("/api/auth/forgot-password", json={"email": "mia@patel.dev"})
+        assert res_unconf.status_code == 503
+        assert res_unconf.json()["error"] == "smtp_not_configured"
+
+        # 2. Unreachable SMTP server must return 502 and invalidate any created reset token
+        # Bind and close an ephemeral port so connection fails immediately
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(("127.0.0.1", 0))
+        closed_port = s.getsockname()[1]
+        s.close()
+
+        broken_smtp = Settings(
+            _env_file=None,
+            smtp_host="127.0.0.1",
+            smtp_port=closed_port,
+            smtp_username="",
+            smtp_password="",
+            smtp_from_email="security@briefready.test",
+            smtp_use_tls=False,
+        )
+        with patch("app.services.email_service.get_settings", return_value=broken_smtp):
+            res_fail = tc.post("/api/auth/forgot-password", json={"email": "mia@patel.dev"})
+        assert res_fail.status_code == 502
+        assert res_fail.json()["error"] == "smtp_delivery_failed"
+
+        with TestingSessionLocal() as db:
+            # The OTP whose email could not be delivered must be unusable
+            challenges = db.scalars(select(EmailOtpChallengeRecord)).all()
+            assert len(challenges) == 1
+            assert challenges[0].invalidated_at is not None
+            assert challenges[0].delivered is False
+            assert db.scalars(select(PasswordResetRecord)).all() == []
+
+
+def test_per_user_onboarding_status_persistence(app_and_session):
+    app, _ = app_and_session
+
+    with TestClient(app) as user_a, TestClient(app) as user_b:
+        # User A registers -> onboardingCompleted defaults to False
+        reg_a = user_a.post(
+            "/api/auth/register",
+            json={
+                "fullName": "Alex Mercer",
+                "email": "alex@mercer.design",
+                "password": "MercerPass2027!",
+                "confirmPassword": "MercerPass2027!",
+            },
+        )
+        assert reg_a.status_code == 201
+        data_a = reg_a.json()
+        assert data_a["profile"]["onboardingCompleted"] is False
+        assert data_a["profile"]["onboardingCompletedAt"] is None
+        user_a.headers.update({"X-CSRF-Token": data_a["csrfToken"]})
+
+        # User B registers independently -> unaffected
+        reg_b = user_b.post(
+            "/api/auth/register",
+            json={
+                "fullName": "Sam Rivera",
+                "email": "sam@rivera.studio",
+                "password": "RiveraPass2027!",
+                "confirmPassword": "RiveraPass2027!",
+            },
+        )
+        assert reg_b.status_code == 201
+        assert reg_b.json()["profile"]["onboardingCompleted"] is False
+
+        # User A completes onboarding
+        done_a = user_a.post("/api/profile/onboarding", json={"completed": True})
+        assert done_a.status_code == 200
+        assert done_a.json()["profile"]["onboardingCompleted"] is True
+        assert done_a.json()["profile"]["onboardingCompletedAt"] is not None
+
+        # Persists on /api/auth/me
+        me_a = user_a.get("/api/auth/me")
+        assert me_a.status_code == 200
+        assert me_a.json()["profile"]["onboardingCompleted"] is True
+
+        # User B still has onboardingCompleted == False
+        me_b = user_b.get("/api/auth/me")
+        assert me_b.status_code == 200
+        assert me_b.json()["profile"]["onboardingCompleted"] is False
+
+        # Persists across logout and subsequent login for User A
+        user_a.post("/api/auth/logout")
+        login_a = user_a.post(
+            "/api/auth/login",
+            json={"email": "alex@mercer.design", "password": "MercerPass2027!", "rememberMe": False},
+        )
+        assert login_a.status_code == 200
+        assert login_a.json()["profile"]["onboardingCompleted"] is True

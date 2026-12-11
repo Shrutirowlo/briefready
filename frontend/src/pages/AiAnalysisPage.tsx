@@ -19,8 +19,23 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ImpactBadge, VerificationBadge } from '../components/ui/StatusBadge';
+import { HelpTip } from '../components/ui/HelpTip';
 import { useBriefStore } from '../hooks/briefContext';
+import { useI18n, type TranslationKey } from '../i18n';
 import type { ImpactLevel, ProjectBrief, RequirementItem, ScopeBucket } from '../types/brief';
+
+const SCOPE_BUCKET_LABEL_KEYS: Record<ScopeBucket, TranslationKey> = {
+  must_have: 'analysis.scopeEssential',
+  should_have: 'analysis.scopeImportant',
+  could_have: 'analysis.scopeNiceToHave',
+  needs_clarification: 'analysis.scopeNeedsDiscussion',
+};
+
+const CATEGORY_LABEL_KEYS: Record<RequirementItem['category'], TranslationKey> = {
+  confirmed: 'common.statusConfirmed',
+  unclear: 'common.statusUnclear',
+  missing: 'common.statusMissing',
+};
 
 type FilterTab = 'all' | 'confirmed' | 'unclear' | 'missing' | 'risks';
 
@@ -32,6 +47,7 @@ export function AiAnalysisPage() {
 
 function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const {
     getScores,
     addRequirement,
@@ -79,14 +95,11 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
   const saveEdit = async (reqId: string) => {
     if (!editDraft.title?.trim()) {
-      showToast('Requirement title cannot be empty.', 'error');
+      showToast(t('analysis.errTitleEmpty'), 'error');
       return;
     }
     if (editDraft.category === 'confirmed' && !editDraft.sourceEvidence?.trim()) {
-      showToast(
-        'Confirmed requirements require a supporting quote. Auto-classified as Unclear.',
-        'warning'
-      );
+      showToast(t('analysis.warnConfirmedNeedsQuote'), 'warning');
     }
     await updateRequirement(activeBrief.id, reqId, {
       ...editDraft,
@@ -99,14 +112,11 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newExplanation.trim()) {
-      showToast('Please provide a title and explanation.', 'error');
+      showToast(t('analysis.errTitleAndExplanation'), 'error');
       return;
     }
     if (newCategory === 'confirmed' && !newEvidence.trim()) {
-      showToast(
-        'No quote provided — added as Unclear per evidence verification rule.',
-        'warning'
-      );
+      showToast(t('analysis.warnNoQuoteAddedUnclear'), 'warning');
     }
     await addRequirement(activeBrief.id, {
       title: newTitle.trim(),
@@ -131,14 +141,14 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <Badge tone={activeBrief.analysisMode === 'gemini' ? 'success' : 'neutral'} dot>
-              {activeBrief.analysisMode === 'gemini' ? 'Gemini AI Extracted' : 'Demo Extraction'}
+            <Badge tone="neutral" dot>
+              {t('analysis.projectInsights')}
             </Badge>
-            <span className="text-[12.5px] text-[#6D6C6B]">{activeBrief.clientName}</span>
+            <span className="text-[12.5px] text-[#66708f]">{activeBrief.clientName}</span>
           </div>
-          <h1 className="text-[26px] font-semibold text-[#0C0A08]">{activeBrief.name}</h1>
-          <p className="text-[14px] text-[#6D6C6B] mt-1">
-            Review extracted requirements, inspect contradictions, and verify supporting source evidence.
+          <h1 className="text-[26px] font-semibold text-[#171b3c]">{activeBrief.name}</h1>
+          <p className="text-[14px] text-[#66708f] mt-1">
+            {t('analysis.subtitle')}
           </p>
         </div>
 
@@ -146,26 +156,33 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<SearchCheck className="h-4 w-4" />}
+            leftIcon={<SearchCheck className="h-4 w-4 text-[#7769d8]" />}
             onClick={() => navigate('/app/evidence')}
           >
-            Evidence Ledger
+            {t('analysis.requirementSources')}
           </Button>
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<HelpCircle className="h-4 w-4" />}
+            leftIcon={<HelpCircle className="h-4 w-4 text-[#7769d8]" />}
             onClick={() => navigate('/app/questions')}
           >
-            Client Questions ({activeBrief.questions.length})
+            {t('analysis.questionsForClient', { count: activeBrief.questions.length })}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate('/app/expectation-match')}
+          >
+            {t('analysis.designAlignment')}
           </Button>
           <Button
             variant="primary"
             size="sm"
-            leftIcon={<Send className="h-4 w-4 text-[#E4F222]" />}
+            leftIcon={<Send className="h-4 w-4 text-[#b5aeff]" />}
             onClick={() => setShowPortalModal(true)}
           >
-            Invite Client to Clarify Requirements
+            {t('analysis.inviteClient')}
           </Button>
           <Button
             variant="lime"
@@ -173,7 +190,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             leftIcon={<Plus className="h-4 w-4" />}
             onClick={() => setShowAddForm((v) => !v)}
           >
-            Add Requirement
+            {t('analysis.addRequirement')}
           </Button>
         </div>
       </div>
@@ -181,61 +198,67 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Readiness Score</div>
-          <div className="text-[22px] font-semibold text-[#0C0A08] tabular-nums mt-1">
+          <div className="text-[11.5px] font-medium text-[#66708f] inline-flex items-center gap-1">
+            {t('analysis.projectReadiness')}
+            <HelpTip
+              term={t('analysis.projectReadiness')}
+              explanation={t('analysis.projectReadinessHelp')}
+            />
+          </div>
+          <div className="text-[22px] font-semibold text-[#171b3c] tabular-nums mt-1">
             {scores.readinessScore}/100
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Confirmed</div>
+          <div className="text-[11.5px] font-medium text-[#66708f]">{t('common.statusConfirmed')}</div>
           <div className="text-[22px] font-semibold text-[#18A957] tabular-nums mt-1">
             {scores.confirmedCount}
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Unclear</div>
+          <div className="text-[11.5px] font-medium text-[#66708f]">{t('common.statusUnclear')}</div>
           <div className="text-[22px] font-semibold text-[#E6A23C] tabular-nums mt-1">
             {scores.unclearCount}
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Missing</div>
+          <div className="text-[11.5px] font-medium text-[#66708f]">{t('common.statusMissing')}</div>
           <div className="text-[22px] font-semibold text-[#D9534F] tabular-nums mt-1">
             {scores.missingCount}
           </div>
         </Card>
         <Card padding="sm" className="col-span-2 sm:col-span-1">
-          <div className="text-[11.5px] font-medium text-[#6D6C6B]">Contradictions & Risks</div>
-          <div className="text-[22px] font-semibold text-[#0C0A08] tabular-nums mt-1">
+          <div className="text-[11.5px] font-medium text-[#66708f]">{t('analysis.contradictionsRisks')}</div>
+          <div className="text-[22px] font-semibold text-[#171b3c] tabular-nums mt-1">
             {scores.unresolvedRisksCount}
-            <span className="text-[12px] font-normal text-[#6D6C6B] ml-1">open</span>
+            <span className="text-[12px] font-normal text-[#66708f] ml-1">{t('analysis.open')}</span>
           </div>
         </Card>
       </div>
 
       {/* Collapsible Original Client Request */}
-      <Card padding="md" className="bg-[#FAF9F7]">
+      <Card padding="md">
         <button
           type="button"
           onClick={() => setShowRawText((v) => !v)}
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
         >
           <div>
-            <span className="text-[13.5px] font-semibold text-[#0C0A08]">
-              Original Unstructured Client Request
+            <span className="text-[13.5px] font-semibold text-[#171b3c]">
+              {t('analysis.originalRequest')}
             </span>
-            <span className="ml-2 text-[12px] text-[#6D6C6B]">
-              ({activeBrief.rawClientRequest.length} characters)
+            <span className="ml-2 text-[12px] text-[#66708f]">
+              {t('analysis.characterCount', { count: activeBrief.rawClientRequest.length })}
             </span>
           </div>
           {showRawText ? (
-            <ChevronUp className="h-4 w-4 text-[#6D6C6B]" />
+            <ChevronUp className="h-4 w-4 text-[#66708f]" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-[#6D6C6B]" />
+            <ChevronDown className="h-4 w-4 text-[#66708f]" />
           )}
         </button>
         {showRawText && (
-          <p className="mt-3 pt-3 border-t border-[#E5E2DF] text-[13.5px] text-[#3F3E3C] leading-relaxed whitespace-pre-wrap font-mono">
+          <p className="mt-3 pt-3 border-t border-[#e6e9f7] text-[13.5px] text-[#414b70] leading-relaxed whitespace-pre-wrap font-mono">
             {activeBrief.rawClientRequest}
           </p>
         )}
@@ -243,70 +266,70 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
       {/* Add Requirement Drawer */}
       {showAddForm && (
-        <Card padding="lg" className="border-[#1A1919]">
-          <h2 className="text-[16px] font-semibold text-[#0C0A08] mb-3">Add Requirement Manually</h2>
+        <Card padding="lg" className="!border-[#7769d8]/45">
+          <h2 className="text-[16px] font-semibold text-[#171b3c] mb-3">{t('analysis.addManuallyTitle')}</h2>
           <form onSubmit={handleAddSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Requirement title"
-                className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                placeholder={t('analysis.titlePlaceholder')}
+                className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                 required
               />
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as RequirementItem['category'])}
-                className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               >
-                <option value="confirmed">Confirmed (Requires Evidence)</option>
-                <option value="unclear">Unclear</option>
-                <option value="missing">Missing Prerequisite</option>
-              </select>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newImpact}
-                  onChange={(e) => setNewImpact(e.target.value as ImpactLevel)}
-                  className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
-                >
-                  <option value="high">High Impact</option>
-                  <option value="medium">Medium Impact</option>
-                  <option value="low">Low Impact</option>
+                  <option value="confirmed">{t('analysis.categoryConfirmedSupported')}</option>
+                  <option value="unclear">{t('common.statusUnclear')}</option>
+                  <option value="missing">{t('analysis.categoryMissingInfo')}</option>
                 </select>
-                <select
-                  value={newBucket}
-                  onChange={(e) => setNewBucket(e.target.value as ScopeBucket)}
-                  className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
-                >
-                  <option value="must_have">Must Have</option>
-                  <option value="should_have">Should Have</option>
-                  <option value="could_have">Could Have</option>
-                  <option value="needs_clarification">Needs Clarification</option>
-                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newImpact}
+                    onChange={(e) => setNewImpact(e.target.value as ImpactLevel)}
+                    className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                  >
+                    <option value="high">{t('analysis.impactHigh')}</option>
+                    <option value="medium">{t('analysis.impactMedium')}</option>
+                    <option value="low">{t('analysis.impactLow')}</option>
+                  </select>
+                  <select
+                    value={newBucket}
+                    onChange={(e) => setNewBucket(e.target.value as ScopeBucket)}
+                    className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                  >
+                    <option value="must_have">{t('analysis.scopeEssential')}</option>
+                    <option value="should_have">{t('analysis.scopeImportant')}</option>
+                    <option value="could_have">{t('analysis.scopeNiceToHave')}</option>
+                    <option value="needs_clarification">{t('analysis.scopeNeedsDiscussion')}</option>
+                  </select>
               </div>
             </div>
             <textarea
               rows={2}
               value={newExplanation}
               onChange={(e) => setNewExplanation(e.target.value)}
-              placeholder="Detailed explanation of what needs to be built or clarified..."
-              className="w-full p-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+              placeholder={t('analysis.explanationPlaceholder')}
+              className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
               required
             />
             <input
               type="text"
               value={newEvidence}
               onChange={(e) => setNewEvidence(e.target.value)}
-              placeholder="Exact supporting quote from client text (required if Confirmed)"
-              className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+              placeholder={t('analysis.evidencePlaceholder')}
+              className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
             />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddForm(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" variant="primary" size="sm">
-                Save Requirement
+                {t('analysis.saveRequirement')}
               </Button>
             </div>
           </form>
@@ -317,21 +340,21 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            { id: 'all', label: `All Requirements (${activeBrief.requirements.length})` },
-            { id: 'confirmed', label: `Confirmed (${scores.confirmedCount})` },
-            { id: 'unclear', label: `Unclear (${scores.unclearCount})` },
-            { id: 'missing', label: `Missing (${scores.missingCount})` },
-            { id: 'risks', label: `Contradictions & Risks (${activeBrief.risks.length})` },
+            { id: 'all', label: t('analysis.tabAll', { count: activeBrief.requirements.length }) },
+            { id: 'confirmed', label: t('analysis.tabConfirmed', { count: scores.confirmedCount }) },
+            { id: 'unclear', label: t('analysis.tabUnclear', { count: scores.unclearCount }) },
+            { id: 'missing', label: t('analysis.tabMissing', { count: scores.missingCount }) },
+            { id: 'risks', label: t('analysis.tabRisks', { count: activeBrief.risks.length }) },
           ] as const
         ).map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+            className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer ${
               tab === item.id
-                ? 'bg-[#1A1919] text-white'
-                : 'bg-white border border-[#D2CECB] text-[#4B4947] hover:bg-[#EEECE8]'
+                ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
+                : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c] shadow-[0_2px_10px_rgba(76,91,150,0.05)]'
             }`}
           >
             {item.label}
@@ -343,20 +366,20 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {(tab === 'all' || tab === 'risks') && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-semibold text-[#0C0A08] flex items-center gap-2">
+            <h2 className="text-[17px] font-semibold text-[#171b3c] flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-[#D9534F]" />
-              Contradiction Detective & Scope Risks
+              {t('analysis.contradictionTitle')}
             </h2>
-            <span className="text-[12px] text-[#6D6C6B]">
-              Detects conflicting clauses inside the client request
+            <span className="text-[12px] text-[#66708f]">
+              {t('analysis.contradictionHint')}
             </span>
           </div>
 
           {activeBrief.risks.length === 0 ? (
-            <Card padding="md" className="bg-[#EAF7F0] border-[#BCE6CE]">
+            <Card padding="md" className="!bg-[#EAF7F0]/90 !border-[#BCE6CE]">
               <div className="flex items-center gap-2.5 text-[13.5px] font-medium text-[#117A40]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                No contradictions or scope conflicts detected in this client request.
+                {t('analysis.noContradictions')}
               </div>
             </Card>
           ) : (
@@ -365,18 +388,18 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 <Card
                   key={risk.id}
                   padding="md"
-                  className={risk.resolved ? 'opacity-75 bg-[#FAF9F7]' : 'border-[#F2C6C4]'}
+                  className={risk.resolved ? 'opacity-75' : '!border-[#F2C6C4]'}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={risk.resolved ? 'success' : risk.kind === 'contradiction' ? 'error' : 'warning'}>
                         {risk.resolved
-                          ? 'Resolved'
+                          ? t('analysis.riskResolved')
                           : risk.kind === 'contradiction'
-                          ? 'Contradiction'
+                          ? t('analysis.riskContradiction')
                           : risk.kind === 'scope_risk'
-                          ? 'Scope Risk'
-                          : 'Dependency'}
+                          ? t('analysis.riskScopeRisk')
+                          : t('analysis.riskDependency')}
                       </Badge>
                       <ImpactBadge level={risk.severity} />
                     </div>
@@ -385,29 +408,29 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                       size="sm"
                       onClick={() => void toggleRiskResolved(activeBrief.id, risk.id)}
                     >
-                      {risk.resolved ? 'Reopen' : 'Mark Resolved'}
+                      {risk.resolved ? t('analysis.reopen') : t('analysis.markResolved')}
                     </Button>
                   </div>
 
-                  <h3 className="text-[15px] font-semibold text-[#0C0A08] mt-2.5">{risk.title}</h3>
-                  <p className="text-[13px] text-[#4B4947] mt-1 leading-relaxed">{risk.description}</p>
+                  <h3 className="text-[15px] font-semibold text-[#171b3c] mt-2.5">{risk.title}</h3>
+                  <p className="text-[13px] text-[#414b70] mt-1 leading-relaxed">{risk.description}</p>
 
                   {(risk.sourceEvidenceA || risk.sourceEvidenceB) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#EEECE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#e6e9f7]">
                       {risk.sourceEvidenceA && (
-                        <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-2.5">
+                        <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-2.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#A83834] mb-1">
-                            Statement A
+                            {t('analysis.statementA')}
                           </div>
-                          <p className="text-[12px] text-[#0C0A08] italic">"{risk.sourceEvidenceA}"</p>
+                          <p className="text-[12px] text-[#171b3c] italic">"{risk.sourceEvidenceA}"</p>
                         </div>
                       )}
                       {risk.sourceEvidenceB && (
-                        <div className="rounded-lg bg-[#FDF5E8] border border-[#F4D9AC] p-2.5">
+                        <div className="rounded-xl bg-[#FDF5E8] border border-[#F4D9AC] p-2.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#9E6814] mb-1">
-                            Statement B (Conflict)
+                            {t('analysis.statementB')}
                           </div>
-                          <p className="text-[12px] text-[#0C0A08] italic">"{risk.sourceEvidenceB}"</p>
+                          <p className="text-[12px] text-[#171b3c] italic">"{risk.sourceEvidenceB}"</p>
                         </div>
                       )}
                     </div>
@@ -422,15 +445,15 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* Requirements List */}
       {tab !== 'risks' && (
         <section className="space-y-3">
-          <h2 className="text-[17px] font-semibold text-[#0C0A08]">
-            Extracted Requirements ({filteredReqs.length})
+          <h2 className="text-[17px] font-semibold text-[#171b3c]">
+            {t('analysis.extractedRequirements', { count: filteredReqs.length })}
           </h2>
 
           {filteredReqs.length === 0 ? (
             <EmptyState
               icon={<AlertTriangle className="h-5 w-5" />}
-              title="No requirements in this category"
-              description="Switch tabs above or add a requirement manually."
+              title={t('analysis.emptyTitle')}
+              description={t('analysis.emptyDescription')}
             />
           ) : (
             <div className="space-y-3">
@@ -447,7 +470,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             onChange={(e) =>
                               setEditDraft((prev) => ({ ...prev, title: e.target.value }))
                             }
-                            className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13.5px] font-medium"
+                            className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px] font-medium text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                           />
                           <select
                             value={editDraft.category ?? req.category}
@@ -457,11 +480,11 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                 category: e.target.value as RequirementItem['category'],
                               }))
                             }
-                            className="h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                            className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                           >
-                            <option value="confirmed">Confirmed</option>
-                            <option value="unclear">Unclear</option>
-                            <option value="missing">Missing</option>
+                            <option value="confirmed">{t('common.statusConfirmed')}</option>
+                            <option value="unclear">{t('common.statusUnclear')}</option>
+                            <option value="missing">{t('common.statusMissing')}</option>
                           </select>
                           <div className="grid grid-cols-2 gap-2">
                             <select
@@ -472,11 +495,11 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                   impactLevel: e.target.value as ImpactLevel,
                                 }))
                               }
-                              className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                              className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                             >
-                              <option value="high">High</option>
-                              <option value="medium">Medium</option>
-                              <option value="low">Low</option>
+                              <option value="high">{t('common.levelHigh')}</option>
+                              <option value="medium">{t('common.levelMedium')}</option>
+                              <option value="low">{t('common.levelLow')}</option>
                             </select>
                             <select
                               value={editDraft.scopeBucket ?? req.scopeBucket}
@@ -486,12 +509,12 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                   scopeBucket: e.target.value as ScopeBucket,
                                 }))
                               }
-                              className="h-9 px-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                              className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                             >
-                              <option value="must_have">Must Have</option>
-                              <option value="should_have">Should Have</option>
-                              <option value="could_have">Could Have</option>
-                              <option value="needs_clarification">Needs Clarification</option>
+                              <option value="must_have">{t('analysis.scopeEssential')}</option>
+                              <option value="should_have">{t('analysis.scopeImportant')}</option>
+                              <option value="could_have">{t('analysis.scopeNiceToHave')}</option>
+                              <option value="needs_clarification">{t('analysis.scopeNeedsDiscussion')}</option>
                             </select>
                           </div>
                         </div>
@@ -502,12 +525,12 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                           onChange={(e) =>
                             setEditDraft((prev) => ({ ...prev, explanation: e.target.value }))
                           }
-                          className="w-full p-2.5 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                          className="w-full p-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                         />
 
                         <div>
-                          <label className="block text-[11.5px] font-semibold text-[#6D6C6B] mb-1">
-                            Supporting Source Evidence Quote (Required for Confirmed)
+                          <label className="block text-[11.5px] font-semibold text-[#66708f] mb-1">
+                            {t('analysis.quoteLabel')}
                           </label>
                           <input
                             type="text"
@@ -515,17 +538,17 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             onChange={(e) =>
                               setEditDraft((prev) => ({ ...prev, sourceEvidence: e.target.value }))
                             }
-                            placeholder="Exact phrase from client request..."
-                            className="w-full h-9 px-3 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] text-[13px]"
+                            placeholder={t('analysis.quotePlaceholder')}
+                            className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
                           />
                         </div>
 
                         <div className="flex justify-end gap-2">
                           <Button variant="ghost" size="sm" onClick={() => setEditingId(null)}>
-                            Cancel
+                            {t('common.cancel')}
                           </Button>
                           <Button variant="primary" size="sm" onClick={() => void saveEdit(req.id)}>
-                            Save Changes
+                            {t('common.saveChanges')}
                           </Button>
                         </div>
                       </div>
@@ -543,29 +566,29 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                               }
                               dot
                             >
-                              {req.category.charAt(0).toUpperCase() + req.category.slice(1)}
+                              {t(CATEGORY_LABEL_KEYS[req.category])}
                             </Badge>
                             <VerificationBadge status={req.verificationStatus} />
                             <ImpactBadge level={req.impactLevel} />
-                            <Badge tone="neutral">{req.scopeBucket.replace('_', ' ')}</Badge>
+                            <Badge tone="neutral">{t(SCOPE_BUCKET_LABEL_KEYS[req.scopeBucket])}</Badge>
                             {req.evidenceSource === 'client_questionnaire' && (
-                              <Badge tone="lime">Client Questionnaire</Badge>
+                              <Badge tone="lime">{t('analysis.clientQuestionnaire')}</Badge>
                             )}
                           </div>
 
-                          <h3 className="text-[15.5px] font-semibold text-[#0C0A08]">{req.title}</h3>
-                          <p className="text-[13.5px] text-[#4B4947] leading-relaxed">
+                          <h3 className="text-[15.5px] font-semibold text-[#171b3c]">{req.title}</h3>
+                          <p className="text-[13.5px] text-[#414b70] leading-relaxed">
                             {req.explanation}
                           </p>
 
                           {req.sourceEvidence ? (
-                            <div className="rounded-lg bg-[#F4F2F0] border-l-4 border-[#18A957] px-3 py-2 text-[12.5px] text-[#3F3E3C]">
-                              <span className="font-semibold text-[#0C0A08]">Source Evidence: </span>
+                            <div className="rounded-xl bg-[#f4f6ff]/85 border-l-4 border-[#18A957] px-3 py-2 text-[12.5px] text-[#414b70]">
+                              <span className="font-semibold text-[#171b3c]">{t('analysis.originalMessage')} </span>
                               "{req.sourceEvidence}"
                             </div>
                           ) : (
-                            <div className="rounded-lg bg-[#FBEEED] border-l-4 border-[#D9534F] px-3 py-2 text-[12.5px] text-[#A83834]">
-                              No supporting quote in original request — cannot be treated as confirmed.
+                            <div className="rounded-xl bg-[#FBEEED] border-l-4 border-[#D9534F] px-3 py-2 text-[12.5px] text-[#A83834]">
+                              {t('analysis.noQuoteYet')}
                             </div>
                           )}
                         </div>
@@ -577,13 +600,13 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                             onClick={() => startEdit(req)}
                           >
-                            Edit
+                            {t('common.edit')}
                           </Button>
                           <button
                             type="button"
                             onClick={() => void deleteRequirement(activeBrief.id, req.id)}
-                            className="p-2 rounded-md text-[#6D6C6B] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
-                            title="Delete requirement"
+                            className="p-2 rounded-lg text-[#66708f] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
+                            title={t('analysis.deleteRequirement')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

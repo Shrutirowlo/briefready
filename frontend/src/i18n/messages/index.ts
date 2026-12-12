@@ -17,6 +17,7 @@ import expectation from './expectation';
 import feasibility from './feasibility';
 import finalBrief from './finalBrief';
 import github from './github';
+import googleMeet from './googleMeet';
 import health from './health';
 import jira from './jira';
 import landing from './landing';
@@ -58,6 +59,7 @@ export const messages = {
   feasibility,
   finalBrief,
   github,
+  googleMeet,
   health,
   jira,
   landing,

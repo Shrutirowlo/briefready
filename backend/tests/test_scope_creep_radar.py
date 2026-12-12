@@ -234,7 +234,7 @@ def test_reclassify_reject_reopen_and_summary(radar):
     assert rej["status"] == "rejected"
     reopened = _action(tc, bid, b["id"], "reopen").json()
     assert reopened["status"] == "proposed" and reopened["revision"] == 2
-    _action(tc, bid, b["id"], "reject")
+    _action(tc, bid, b["id"], "reject", note="Still not doing ERP in v1")
 
     s = tc.get(f"/api/briefs/{bid}/scope-creep/summary").json()
     assert s["reference"]["basis"] == "approved_agreement" and s["reference"]["versionNumber"] == 1

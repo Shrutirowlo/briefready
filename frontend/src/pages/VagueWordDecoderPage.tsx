@@ -114,14 +114,14 @@ export function VagueWordDecoderPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[26px] font-semibold text-[#171b3c]">{t('vague.title')}</h1>
+            <h1 className="text-[26px] font-semibold text-[#0C0A08]">{t('vague.title')}</h1>
             <HelpTip term={t('vague.helpTerm')} explanation={t('vague.helpExplanation')} />
           </div>
-          <p className="text-[14px] text-[#66708f] mt-1">
+          <p className="text-[14px] text-[#6D6C6B] mt-1">
             {withNode(
               t('vague.subtitle'),
               'project',
-              <strong className="text-[#171b3c]">{activeBrief.name}</strong>
+              <strong className="text-[#0C0A08]">{activeBrief.name}</strong>
             )}
           </p>
         </div>
@@ -138,17 +138,17 @@ export function VagueWordDecoderPage() {
       </div>
 
       {loading ? (
-        <Card padding="lg" className="flex items-center justify-center gap-2 py-12 text-[#66708f]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#7769d8]" />
+        <Card padding="lg" className="flex items-center justify-center gap-2 py-12 text-[#6D6C6B]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#0C0A08]" />
           <span>{t('vague.detecting')}</span>
         </Card>
       ) : terms.length === 0 ? (
         <Card padding="lg" className="text-center py-10 space-y-2">
           <CheckCircle2 className="h-7 w-7 text-[#56a678] mx-auto" />
-          <p className="text-[15px] font-semibold text-[#171b3c]">
+          <p className="text-[15px] font-semibold text-[#0C0A08]">
             {t('vague.noTermsTitle')}
           </p>
-          <p className="text-[13px] text-[#66708f]">
+          <p className="text-[13px] text-[#6D6C6B]">
             {t('vague.noTermsHint')}
           </p>
         </Card>
@@ -165,7 +165,7 @@ export function VagueWordDecoderPage() {
                         “{term.vagueTerm}”
                       </span>
                       {term.requirementCode && (
-                        <span className="px-2 py-0.5 rounded-md bg-[#eef0fc] text-[#5148a9] text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-md bg-[#F4F2F0] text-[#0C0A08] text-[11px] font-semibold">
                           {t('vague.linked', { code: term.requirementCode })}
                         </span>
                       )}
@@ -186,17 +186,17 @@ export function VagueWordDecoderPage() {
                       </Badge>
                     </div>
 
-                    <p className="text-[13px] text-[#4c5577] mt-2">
-                      <strong className="text-[#171b3c]">{t('vague.originalStatement')}</strong> “
+                    <p className="text-[13px] text-[#4B4947] mt-2">
+                      <strong className="text-[#0C0A08]">{t('vague.originalStatement')}</strong> “
                       {term.originalSentence}”
                     </p>
-                    <p className="text-[12.5px] text-[#66708f] mt-1">{term.whyAmbiguous}</p>
+                    <p className="text-[12.5px] text-[#6D6C6B] mt-1">{term.whyAmbiguous}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-[13px] font-semibold text-[#171b3c] flex items-center gap-1.5">
-                    <HelpCircle className="h-4 w-4 text-[#7769d8]" />
+                  <p className="text-[13px] font-semibold text-[#0C0A08] flex items-center gap-1.5">
+                    <HelpCircle className="h-4 w-4 text-[#0C0A08]" />
                     {term.clarificationQuestion}
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -209,15 +209,15 @@ export function VagueWordDecoderPage() {
                           onClick={() =>
                             setSelectedOpts((prev) => ({ ...prev, [term.id]: opt.id }))
                           }
-                          className={`text-left rounded-xl border p-3 transition ${
+                          className={`text-left rounded-lg border p-3 transition ${
                             active
-                              ? 'bg-[#f4f1ff] border-[#7769d8] shadow-[0_4px_14px_rgba(119,105,216,0.14)]'
-                              : 'bg-white/75 border-[#e6e9f7] hover:border-[#b5aeff]'
+                              ? 'bg-[#FAF9F7] border-[#1A1919]'
+                              : 'bg-white border-[#E5E2DF] hover:border-[#B9B4B0]'
                           }`}
                         >
-                          <p className="text-[12.5px] font-semibold text-[#171b3c]">{opt.label}</p>
-                          <p className="text-[11.5px] text-[#66708f] mt-1">{opt.explanation}</p>
-                          <p className="text-[11px] text-[#5148a9] mt-2 font-medium">
+                          <p className="text-[12.5px] font-semibold text-[#0C0A08]">{opt.label}</p>
+                          <p className="text-[11.5px] text-[#6D6C6B] mt-1">{opt.explanation}</p>
+                          <p className="text-[11px] text-[#0C0A08] mt-2 font-medium">
                             {t('vague.measurableSpec', { target: opt.measurableTarget })}
                           </p>
                         </button>
@@ -234,7 +234,7 @@ export function VagueWordDecoderPage() {
                     onChange={(e) =>
                       setCustomInputs((prev) => ({ ...prev, [term.id]: e.target.value }))
                     }
-                    className="flex-1 px-3 py-2 rounded-xl border border-[#e6e9f7] bg-white/85 text-[13px] text-[#171b3c]"
+                    className="flex-1 px-3 py-2 rounded-lg border border-[#E5E2DF] bg-white text-[13px] text-[#0C0A08]"
                   />
                   <Button
                     variant="secondary"
@@ -255,7 +255,7 @@ export function VagueWordDecoderPage() {
                 </div>
 
                 {term.clarifiedRequirement && (
-                  <div className="rounded-xl bg-[#edf8f1] border border-[#b7e2c7] px-3.5 py-2.5 text-[12.5px] text-[#1f5e39]">
+                  <div className="rounded-lg bg-[#edf8f1] border border-[#b7e2c7] px-3.5 py-2.5 text-[12.5px] text-[#1f5e39]">
                     <strong>{t('vague.confirmedSpec')}</strong> {term.clarifiedRequirement}{' '}
                     {term.approvedBy && (
                       <span className="text-[11px] opacity-80">

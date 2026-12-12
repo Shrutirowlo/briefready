@@ -109,6 +109,7 @@ def validate_audio_bytes(
     filename: Optional[str] = None,
     duration_seconds: Optional[float] = None,
     max_duration: float = MAX_DURATION_SECONDS,
+    max_bytes: int = MAX_AUDIO_BYTES,
 ) -> tuple[bytes, str]:
     """
     Validate raw audio (size, declared type, actual container via magic bytes, duration) and return the
@@ -116,8 +117,10 @@ def validate_audio_bytes(
     """
     if data is None or len(data) == 0:
         raise _audio_error("The audio recording is empty.", "audio_empty")
-    if len(data) > MAX_AUDIO_BYTES:
-        raise _audio_error("Audio file exceeds maximum size limit of 10 MB.", "audio_too_large", 413)
+    if len(data) > max_bytes:
+        raise _audio_error(
+            f"Audio file exceeds maximum size limit of {max_bytes // (1024 * 1024)} MB.", "audio_too_large", 413
+        )
     if duration_seconds is not None and duration_seconds > max_duration:
         raise _audio_error(
             f"Audio recording exceeds maximum allowed duration of {int(max_duration)} seconds.",

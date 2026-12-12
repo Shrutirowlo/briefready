@@ -1,4 +1,13 @@
 import os
+import tempfile
+
+# The app's startup hook (init_db: create_all + additive column migration) runs whenever a test opens
+# `TestClient(app)`, and it uses the module-level engine built from DATABASE_URL. Without this override that
+# engine is backend/.env's database (the real briefready.db), so every test run would migrate it. Point it at a
+# throwaway file before any app module is imported; tests still use their own per-test databases for requests.
+os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(
+    tempfile.mkdtemp(prefix="briefready-tests-"), "startup.db"
+).replace("\\", "/")
 
 os.environ.setdefault("DISABLE_SQLALCHEMY_CEXT", "1")
 # Tests must never wait on the anti-enumeration response padding.

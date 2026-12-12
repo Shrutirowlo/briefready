@@ -85,8 +85,8 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] font-semibold text-[#171b3c]">{t('timeMachine.title')}</h1>
-        <p className="text-[14px] text-[#66708f] mt-1">
+        <h1 className="text-[26px] font-semibold text-[#0C0A08]">{t('timeMachine.title')}</h1>
+        <p className="text-[14px] text-[#6D6C6B] mt-1">
           {t('timeMachine.subtitle', { name: activeBrief.name })}
         </p>
       </div>
@@ -94,8 +94,8 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* Compare Two Versions Form */}
       <Card padding="lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <h2 className="text-[16.5px] font-semibold text-[#171b3c] flex items-center gap-2">
-            <GitCompareArrows className="h-4 w-4 text-[#7769d8]" />
+          <h2 className="text-[16.5px] font-semibold text-[#0C0A08] flex items-center gap-2">
+            <GitCompareArrows className="h-4 w-4 text-[#0C0A08]" />
             {t('timeMachine.compareTitle')}
           </h2>
           <Button
@@ -110,7 +110,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
         </div>
 
         {errorMsg && (
-          <div className="mb-4 rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834] flex items-center gap-2">
+          <div className="mb-4 rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3 text-[13px] text-[#A83834] flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -120,7 +120,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           <div>
             <label
               htmlFor="scenario-title"
-              className="block text-[12.5px] font-semibold text-[#171b3c] mb-1.5"
+              className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1.5"
             >
               {t('timeMachine.versionLabel')}
             </label>
@@ -130,7 +130,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('timeMachine.versionLabelPlaceholder')}
-              className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+              className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13.5px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
               required
             />
           </div>
@@ -139,7 +139,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             <div>
               <label
                 htmlFor="baseline-summary"
-                className="block text-[12.5px] font-semibold text-[#171b3c] mb-1.5"
+                className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1.5"
               >
                 {t('timeMachine.versionA')}
               </label>
@@ -148,7 +148,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 rows={4}
                 value={originalSummary}
                 onChange={(e) => setOriginalSummary(e.target.value)}
-                className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] leading-relaxed focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                className="w-full p-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] leading-relaxed focus:outline-none focus:bg-white focus:border-[#1A1919]"
                 required
               />
             </div>
@@ -156,7 +156,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             <div>
               <label
                 htmlFor="proposed-summary"
-                className="block text-[12.5px] font-semibold text-[#171b3c] mb-1.5"
+                className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1.5"
               >
                 {t('timeMachine.versionB')}
               </label>
@@ -166,7 +166,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 value={proposedChange}
                 onChange={(e) => setProposedChange(e.target.value)}
                 placeholder={t('timeMachine.proposedPlaceholder')}
-                className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] leading-relaxed focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                className="w-full p-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] leading-relaxed focus:outline-none focus:bg-white focus:border-[#1A1919]"
                 required
               />
             </div>
@@ -203,7 +203,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Scenario Selector */}
           <div className="lg:col-span-4 space-y-2.5">
-            <h2 className="text-[15px] font-semibold text-[#171b3c]">
+            <h2 className="text-[15px] font-semibold text-[#0C0A08]">
               {t('timeMachine.recordedComparisons', { count: activeBrief.scenarios.length })}
             </h2>
             {activeBrief.scenarios.map((sc) => {
@@ -213,10 +213,10 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   key={sc.id}
                   type="button"
                   onClick={() => setSelectedScenarioId(sc.id)}
-                  className={`br-glass-btn w-full text-left p-4 rounded-2xl border cursor-pointer ${
+                  className={`br-glass-btn w-full text-left p-4 rounded-xl border cursor-pointer ${
                     active
-                      ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white border-white/25 shadow-[0_10px_26px_rgba(81,72,169,0.24)]'
-                      : 'bg-white/70 text-[#171b3c] border-white/95 hover:bg-white shadow-[0_4px_14px_rgba(76,91,150,0.06)]'
+                      ? 'bg-[#1A1919] text-white border-white/25'
+                      : 'bg-white text-[#0C0A08] border-[#E5E2DF] hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -244,7 +244,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   <div className="text-[14px] font-semibold leading-snug">{sc.title}</div>
                   <div
                     className={`text-[11.5px] mt-1 ${
-                      active ? 'text-[#c3cae8]' : 'text-[#66708f]'
+                      active ? 'text-[#A8A4A0]' : 'text-[#6D6C6B]'
                     }`}
                   >
                     {formatDate(sc.createdAt)}
@@ -257,7 +257,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           {/* Diff Detail */}
           {selectedScenario && (
             <Card padding="lg" className="lg:col-span-8 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#e6e9f7]">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#E5E2DF]">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <Badge
@@ -271,9 +271,9 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                     >
                       {tx(SCENARIO_STATUS_KEYS[selectedScenario.status] ?? '', selectedScenario.status)}
                     </Badge>
-                    <span className="text-[12px] text-[#66708f]">
+                    <span className="text-[12px] text-[#6D6C6B]">
                       {t('timeMachine.complexityChange')}{' '}
-                      <strong className="text-[#171b3c] tabular-nums">
+                      <strong className="text-[#0C0A08] tabular-nums">
                         {selectedScenario.estimatedDebtDelta > 0
                           ? t('timeMachine.moreOpenItems', { value: `+${selectedScenario.estimatedDebtDelta}` })
                           : selectedScenario.estimatedDebtDelta < 0
@@ -282,10 +282,10 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                       </strong>
                     </span>
                   </div>
-                  <h3 className="text-[19px] font-semibold text-[#171b3c]">
+                  <h3 className="text-[19px] font-semibold text-[#0C0A08]">
                     {selectedScenario.title}
                   </h3>
-                  <p className="text-[13.5px] text-[#414b70] mt-1">
+                  <p className="text-[13.5px] text-[#4B4947] mt-1">
                     {selectedScenario.consequenceSummary}
                   </p>
                 </div>
@@ -294,7 +294,7 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   <Button
                     variant="secondary"
                     size="sm"
-                    leftIcon={<Calendar className="h-3.5 w-3.5 text-[#7769d8]" />}
+                    leftIcon={<Calendar className="h-3.5 w-3.5 text-[#0C0A08]" />}
                     onClick={() =>
                       navigate(`/app/meetings?scenarioId=${encodeURIComponent(selectedScenario.id)}`)
                     }
@@ -324,19 +324,19 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
               {/* Side-by-side summaries */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#d6dbf3] p-3.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#66708f] mb-1">
+                <div className="rounded-lg bg-[#F4F2F0] border border-[#D2CECB] p-3.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6D6C6B] mb-1">
                     {t('timeMachine.baselineA')}
                   </div>
-                  <p className="text-[13px] text-[#171b3c] leading-relaxed">
+                  <p className="text-[13px] text-[#0C0A08] leading-relaxed">
                     {selectedScenario.originalSummary}
                   </p>
                 </div>
-                <div className="rounded-xl bg-[#ece9ff]/60 border border-[#cfc8fb] p-3.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5148a9] mb-1">
+                <div className="rounded-lg bg-[#EEECE8] border border-[#D2CECB] p-3.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0C0A08] mb-1">
                     {t('timeMachine.proposedB')}
                   </div>
-                  <p className="text-[13px] text-[#171b3c] leading-relaxed">
+                  <p className="text-[13px] text-[#0C0A08] leading-relaxed">
                     {selectedScenario.proposedChange}
                   </p>
                 </div>
@@ -344,15 +344,15 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
               {/* Added / Removed / Changed */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-[#EAF7F0] border border-[#BCE6CE] p-3.5">
+                <div className="rounded-lg bg-[#EAF7F0] border border-[#BCE6CE] p-3.5">
                   <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#117A40] mb-2">
                     <Plus className="h-3.5 w-3.5" />
                     {t('timeMachine.added', { count: selectedScenario.addedRequirements.length })}
                   </div>
                   {selectedScenario.addedRequirements.length === 0 ? (
-                    <p className="text-[12px] text-[#66708f]">{t('common.none')}</p>
+                    <p className="text-[12px] text-[#6D6C6B]">{t('common.none')}</p>
                   ) : (
-                    <ul className="space-y-1.5 text-[12.5px] text-[#171b3c] list-disc pl-4">
+                    <ul className="space-y-1.5 text-[12.5px] text-[#0C0A08] list-disc pl-4">
                       {selectedScenario.addedRequirements.map((item, i) => (
                         <li key={i}>{item}</li>
                       ))}
@@ -360,15 +360,15 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   )}
                 </div>
 
-                <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-3.5">
+                <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-3.5">
                   <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#A83834] mb-2">
                     <Minus className="h-3.5 w-3.5" />
                     {t('timeMachine.removed', { count: selectedScenario.removedRequirements.length })}
                   </div>
                   {selectedScenario.removedRequirements.length === 0 ? (
-                    <p className="text-[12px] text-[#66708f]">{t('common.none')}</p>
+                    <p className="text-[12px] text-[#6D6C6B]">{t('common.none')}</p>
                   ) : (
-                    <ul className="space-y-1.5 text-[12.5px] text-[#171b3c] list-disc pl-4">
+                    <ul className="space-y-1.5 text-[12.5px] text-[#0C0A08] list-disc pl-4">
                       {selectedScenario.removedRequirements.map((item, i) => (
                         <li key={i}>{item}</li>
                       ))}
@@ -376,15 +376,15 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   )}
                 </div>
 
-                <div className="rounded-xl bg-[#FDF5E8] border border-[#F4D9AC] p-3.5">
+                <div className="rounded-lg bg-[#FDF5E8] border border-[#F4D9AC] p-3.5">
                   <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#9E6814] mb-2">
                     <RefreshCw className="h-3.5 w-3.5" />
                     {t('timeMachine.changed', { count: selectedScenario.modifiedRequirements.length })}
                   </div>
                   {selectedScenario.modifiedRequirements.length === 0 ? (
-                    <p className="text-[12px] text-[#66708f]">{t('common.none')}</p>
+                    <p className="text-[12px] text-[#6D6C6B]">{t('common.none')}</p>
                   ) : (
-                    <ul className="space-y-1.5 text-[12.5px] text-[#171b3c] list-disc pl-4">
+                    <ul className="space-y-1.5 text-[12.5px] text-[#0C0A08] list-disc pl-4">
                       {selectedScenario.modifiedRequirements.map((item, i) => (
                         <li key={i}>{item}</li>
                       ))}
@@ -394,9 +394,9 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               </div>
 
               {/* Downstream Consequences */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#e6e9f7]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E5E2DF]">
                 <div>
-                  <div className="text-[12.5px] font-semibold text-[#171b3c] mb-1.5">
+                  <div className="text-[12.5px] font-semibold text-[#0C0A08] mb-1.5">
                     {t('timeMachine.affectedComponents')}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -414,15 +414,15 @@ function ScopeTimeMachineInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 </div>
 
                 <div>
-                  <div className="text-[12.5px] font-semibold text-[#171b3c] mb-1.5">
+                  <div className="text-[12.5px] font-semibold text-[#0C0A08] mb-1.5">
                     {t('timeMachine.newDecisions')}
                   </div>
-                  <ul className="space-y-1 text-[12.5px] text-[#414b70] list-disc pl-4">
+                  <ul className="space-y-1 text-[12.5px] text-[#4B4947] list-disc pl-4">
                     {selectedScenario.newDecisionsRequired.map((d, i) => (
                       <li key={i}>{d}</li>
                     ))}
                     {selectedScenario.questionsForClient.map((q, i) => (
-                      <li key={`q-${i}`} className="text-[#171b3c]">
+                      <li key={`q-${i}`} className="text-[#0C0A08]">
                         {t('timeMachine.ask', { question: q })}
                       </li>
                     ))}

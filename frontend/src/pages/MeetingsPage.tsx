@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  FileAudio,
   Loader2,
   MessageSquare,
   Plus,
@@ -16,6 +17,7 @@ import {
   Video,
 } from 'lucide-react';
 import { MeetingCopilotPanel } from '../components/meetings/MeetingCopilotPanel';
+import { GoogleMeetImportPanel } from '../components/meetings/GoogleMeetImportPanel';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -32,7 +34,10 @@ import {
   rescheduleBriefMeetingApi,
   syncBriefMeetingApi,
 } from '../services/api';
+import { createUploadMeetingApi, getCopilotOverviewApi } from '../services/meetingsApi';
 import type { GoogleIntegrationStatus, MeetingAttendee, MeetingItem } from '../types/brief';
+import type { MeetingCopilotOverview } from '../types/meetings';
+import { STATUS_LABEL, statusTone } from '../components/meetings/meetingLabels';
 import { translateNow, useI18n, type TranslationKey } from '../i18n';
 
 const MEETING_STATUS_KEYS: Record<MeetingItem['status'], TranslationKey> = {
@@ -119,6 +124,32 @@ export function MeetingsPage() {
 
   const [copiedMeetingId, setCopiedMeetingId] = useState<string | null>(null);
   const [copilotMeetingId, setCopilotMeetingId] = useState<string | null>(null);
+  const [overview, setOverview] = useState<Record<string, MeetingCopilotOverview>>({});
+  const [showUploadForm, setShowUploadForm] = useState(false);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDate, setUploadDate] = useState('');
+  const [uploadDuration, setUploadDuration] = useState('');
+  const [uploadNotes, setUploadNotes] = useState('');
+  const [creatingUpload, setCreatingUpload] = useState(false);
+
+  const [overviewTick, setOverviewTick] = useState(0);
+  const loadOverview = useCallback(() => setOverviewTick((n) => n + 1), []);
+  const overviewBriefId = activeBrief?.id ?? null;
+
+  useEffect(() => {
+    if (!overviewBriefId) return;
+    let cancelled = false;
+    getCopilotOverviewApi(overviewBriefId)
+      .then((rows) => {
+        if (!cancelled) setOverview(Object.fromEntries(rows.map((r) => [r.meetingId, r])));
+      })
+      .catch(() => {
+        if (!cancelled) setOverview({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [overviewBriefId, overviewTick]);
 
   // Handle OAuth callback redirect notifications cleanly
   useEffect(() => {
@@ -133,6 +164,7 @@ export function MeetingsPage() {
     const next = new URLSearchParams(searchParams);
     next.delete('google');
     next.delete('reason');
+    next.delete('google_meet');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, showToast, t]);
 
@@ -325,11 +357,51 @@ export function MeetingsPage() {
     }
   };
 
+  const handleCreateUploadMeeting = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBrief) return;
+    setCreatingUpload(true);
+    setErrorMsg(null);
+    try {
+      const minutes = Number(uploadDuration);
+      const created = await createUploadMeetingApi(activeBrief.id, {
+        title: uploadTitle.trim(),
+        meetingDate: uploadDate ? new Date(uploadDate).toISOString() : null,
+        durationMinutes: Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null,
+        timezone: detectedTz,
+        notes: uploadNotes.trim(),
+      });
+      setMeetings((prev) => [...prev, created]);
+      setShowUploadForm(false);
+      setUploadTitle('');
+      setUploadDate('');
+      setUploadDuration('');
+      setUploadNotes('');
+      setCopilotMeetingId(created.id);
+      showToast(t('meetings.wsUploadMeetingCreated'), 'success');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('meetings.wsUploadMeetingError'));
+    } finally {
+      setCreatingUpload(false);
+    }
+  };
+
+  // A Google Meet transcript was imported: show its meeting and open the copilot workspace on it.
+  const handleMeetImported = (meeting: MeetingItem) => {
+    setMeetings((prev) =>
+      prev.some((m) => m.id === meeting.id) ? prev.map((m) => (m.id === meeting.id ? meeting : m)) : [...prev, meeting]
+    );
+    setCopilotMeetingId(meeting.id);
+    loadOverview();
+  };
+
   const nowMs = Date.now();
-  const upcomingMeetings = meetings.filter(
+  const calendarMeetings = meetings.filter((m) => m.sourceKind !== 'upload');
+  const uploadedMeetings = meetings.filter((m) => m.sourceKind === 'upload' && m.status !== 'cancelled');
+  const upcomingMeetings = calendarMeetings.filter(
     (m) => m.status !== 'cancelled' && new Date(m.endTime).getTime() >= nowMs
   );
-  const pastMeetings = meetings.filter(
+  const pastMeetings = calendarMeetings.filter(
     (m) => m.status === 'cancelled' || new Date(m.endTime).getTime() < nowMs
   );
 
@@ -340,28 +412,110 @@ export function MeetingsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[26px] font-semibold text-[#171b3c]">{t('meetings.title')}</h1>
+            <h1 className="text-[26px] font-semibold text-[#0C0A08]">{t('meetings.title')}</h1>
             <HelpTip term={t('meetings.helpTerm')} explanation={t('meetings.helpExplanation')} />
           </div>
-          <p className="text-[14px] text-[#66708f] mt-1">
+          <p className="text-[14px] text-[#6D6C6B] mt-1">
             {renderRich(t('meetings.subtitle'), {
-              project: <strong className="text-[#171b3c]">{activeBrief.name}</strong>,
+              project: <strong className="text-[#0C0A08]">{activeBrief.name}</strong>,
             })}
           </p>
         </div>
 
-        <Button
-          variant="lime"
-          leftIcon={<Plus className="h-4 w-4" />}
-          disabled={!googleStatus?.connected}
-          onClick={() => setShowCreateForm((v) => !v)}
-        >
-          {t('meetings.scheduleMeeting')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            leftIcon={<FileAudio className="h-4 w-4" />}
+            onClick={() => setShowUploadForm((v) => !v)}
+          >
+            {t('meetings.wsAddRecording')}
+          </Button>
+          <Button
+            variant="lime"
+            leftIcon={<Plus className="h-4 w-4" />}
+            disabled={!googleStatus?.connected}
+            onClick={() => setShowCreateForm((v) => !v)}
+          >
+            {t('meetings.scheduleMeeting')}
+          </Button>
+        </div>
       </div>
 
+      {showUploadForm && (
+        <Card padding="lg" className="space-y-4">
+          <div>
+            <h2 className="text-[16.5px] font-semibold text-[#0C0A08]">{t('meetings.wsUploadMeetingTitle')}</h2>
+            <p className="text-[13px] text-[#6D6C6B] mt-0.5">{t('meetings.wsUploadMeetingHint')}</p>
+          </div>
+          <form onSubmit={handleCreateUploadMeeting} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label htmlFor="upl-title" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
+                  {t('meetings.labelMeetingTitle')}
+                </label>
+                <input
+                  id="upl-title"
+                  type="text"
+                  value={uploadTitle}
+                  onChange={(e) => setUploadTitle(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13.5px]"
+                  minLength={2}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="upl-date" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
+                  {t('meetings.wsLabelDateOptional')}
+                </label>
+                <input
+                  id="upl-date"
+                  type="datetime-local"
+                  value={uploadDate}
+                  onChange={(e) => setUploadDate(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
+                />
+              </div>
+              <div>
+                <label htmlFor="upl-dur" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
+                  {t('meetings.wsLabelDurationOptional')}
+                </label>
+                <input
+                  id="upl-dur"
+                  type="number"
+                  min={1}
+                  max={600}
+                  value={uploadDuration}
+                  onChange={(e) => setUploadDuration(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="upl-notes" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
+                {t('meetings.wsLabelNotes')}
+              </label>
+              <textarea
+                id="upl-notes"
+                rows={2}
+                value={uploadNotes}
+                onChange={(e) => setUploadNotes(e.target.value)}
+                className="w-full p-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setShowUploadForm(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" variant="lime" disabled={creatingUpload || uploadTitle.trim().length < 2}>
+                {creatingUpload ? t('meetings.wsCreating') : t('meetings.wsCreateUploadMeeting')}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
       {errorMsg && (
-        <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] px-4 py-3 text-[13px] text-[#A83834] flex items-center gap-2">
+        <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] px-4 py-3 text-[13px] text-[#A83834] flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -371,12 +525,12 @@ export function MeetingsPage() {
       <Card padding="lg" className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#26264f] to-[#5148a9] text-[#dcd7ff] flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(81,72,169,0.22)]">
+            <div className="h-10 w-10 rounded-lg bg-[#1A1919] text-[#EEECE8] flex items-center justify-center shrink-0">
               <Video className="h-5 w-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[16px] font-semibold text-[#171b3c]">
+                <h2 className="text-[16px] font-semibold text-[#0C0A08]">
                   {t('meetings.integrationTitle')}
                 </h2>
                 {loading ? (
@@ -401,7 +555,7 @@ export function MeetingsPage() {
                   </Badge>
                 )}
               </div>
-              <p className="text-[13px] text-[#66708f] mt-1">
+              <p className="text-[13px] text-[#6D6C6B] mt-1">
                 {googleStatus?.message || t('meetings.checkingStatus')}
               </p>
             </div>
@@ -434,7 +588,7 @@ export function MeetingsPage() {
         </div>
 
         {googleStatus && !googleStatus.configured && (
-          <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3.5 text-[12.5px] text-[#78350F] space-y-1">
+          <div className="rounded-lg bg-[#FFFBEB] border border-[#FDE68A] p-3.5 text-[12.5px] text-[#78350F] space-y-1">
             <div className="font-semibold">{t('meetings.oauthSetupTitle')}</div>
             <p>
               {renderRich(t('meetings.oauthSetupBody'), {
@@ -448,18 +602,26 @@ export function MeetingsPage() {
         )}
       </Card>
 
+      <GoogleMeetImportPanel
+        key={activeBrief.id}
+        briefId={activeBrief.id}
+        meetings={meetings}
+        onImported={handleMeetImported}
+        onOpenMeeting={setCopilotMeetingId}
+      />
+
       {/* Schedule Meeting Form */}
       {showCreateForm && (
-        <Card padding="lg" className="!border-[#7769d8]/45 space-y-4">
+        <Card padding="lg" className="!border-[#1A1919]/45 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[16.5px] font-semibold text-[#171b3c]">{t('meetings.scheduleFormTitle')}</h2>
+            <h2 className="text-[16.5px] font-semibold text-[#0C0A08]">{t('meetings.scheduleFormTitle')}</h2>
             <Badge tone="neutral">{t('meetings.scheduleFormBadge')}</Badge>
           </div>
 
           <form onSubmit={handleCreateMeeting} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="mtg-title" className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+                <label htmlFor="mtg-title" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                   {t('meetings.labelMeetingTitle')}
                 </label>
                 <input
@@ -467,14 +629,14 @@ export function MeetingsPage() {
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px]"
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13.5px]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
-                  <label htmlFor="mtg-start" className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+                  <label htmlFor="mtg-start" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                     {t('meetings.labelDateTime')}
                   </label>
                   <input
@@ -482,19 +644,19 @@ export function MeetingsPage() {
                     type="datetime-local"
                     value={startLocal}
                     onChange={(e) => setStartLocal(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px]"
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="mtg-dur" className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+                  <label htmlFor="mtg-dur" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                     {t('meetings.labelDuration')}
                   </label>
                   <select
                     id="mtg-dur"
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                    className="w-full h-10 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px]"
+                    className="w-full h-10 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
                   >
                     {DURATION_OPTIONS.map((mins) => (
                       <option key={mins} value={mins}>
@@ -508,14 +670,14 @@ export function MeetingsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="mtg-tz" className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+                <label htmlFor="mtg-tz" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                   {t('meetings.labelTimezone')}
                 </label>
                 <select
                   id="mtg-tz"
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px]"
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
                 >
                   {!TIMEZONES.includes(detectedTz) && <option value={detectedTz}>{detectedTz}</option>}
                   {TIMEZONES.map((tz) => (
@@ -527,7 +689,7 @@ export function MeetingsPage() {
               </div>
 
               <div>
-                <label className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+                <label className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                   {t('meetings.labelParticipants')}
                 </label>
                 <div className="flex gap-2">
@@ -536,7 +698,7 @@ export function MeetingsPage() {
                     value={participantInput}
                     onChange={(e) => setParticipantInput(e.target.value)}
                     placeholder="client@company.com" // i18n-ignore (example email)
-                    className="flex-1 h-10 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px]"
+                    className="flex-1 h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
                   />
                   <Button type="button" variant="secondary" size="sm" onClick={addAttendee}>
                     {t('common.add')}
@@ -547,7 +709,7 @@ export function MeetingsPage() {
                     {attendees.map((att) => (
                       <span
                         key={att.email}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#eef1ff] border border-[#d6dbf3] px-2.5 py-0.5 text-[12px]"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#F4F2F0] border border-[#D2CECB] px-2.5 py-0.5 text-[12px]"
                       >
                         <span>{att.name ? `${att.name} (${att.email})` : att.email}</span>
                         <button
@@ -555,7 +717,7 @@ export function MeetingsPage() {
                           onClick={() =>
                             setAttendees((prev) => prev.filter((x) => x.email !== att.email))
                           }
-                          className="text-[#66708f] hover:text-[#D9534F] cursor-pointer"
+                          className="text-[#6D6C6B] hover:text-[#D9534F] cursor-pointer"
                         >
                           ×
                         </button>
@@ -567,7 +729,7 @@ export function MeetingsPage() {
             </div>
 
             <div>
-              <label htmlFor="mtg-agenda" className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+              <label htmlFor="mtg-agenda" className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                 {t('meetings.labelAgenda')}
               </label>
               <textarea
@@ -576,21 +738,21 @@ export function MeetingsPage() {
                 value={agenda}
                 onChange={(e) => setAgenda(e.target.value)}
                 placeholder={t('meetings.agendaPlaceholder')}
-                className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px]"
+                className="w-full p-3 rounded-lg bg-white border border-[#D2CECB] text-[13px]"
               />
             </div>
 
             {/* Link unresolved questions or scope change scenarios */}
             {(activeBrief.questions.length > 0 || activeBrief.scenarios.length > 0) && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#e6e9f7]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E5E2DF]">
                 {activeBrief.questions.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="text-[12px] font-semibold text-[#171b3c]">
+                    <div className="text-[12px] font-semibold text-[#0C0A08]">
                       {t('meetings.linkQuestions')}
                     </div>
-                    <div className="max-h-36 overflow-y-auto space-y-1 rounded-xl bg-[#f4f6ff]/70 border border-[#e6e9f7] p-2.5">
+                    <div className="max-h-36 overflow-y-auto space-y-1 rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-2.5">
                       {activeBrief.questions.map((q) => (
-                        <label key={q.id} className="flex items-start gap-2 text-[12px] text-[#414b70] cursor-pointer">
+                        <label key={q.id} className="flex items-start gap-2 text-[12px] text-[#4B4947] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={selectedQuestionIds.includes(q.id)}
@@ -599,7 +761,7 @@ export function MeetingsPage() {
                                 e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
                               )
                             }
-                            className="mt-0.5 accent-[#7769d8]"
+                            className="mt-0.5 accent-[#1A1919]"
                           />
                           <span>{q.question}</span>
                         </label>
@@ -610,12 +772,12 @@ export function MeetingsPage() {
 
                 {activeBrief.scenarios.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="text-[12px] font-semibold text-[#171b3c]">
+                    <div className="text-[12px] font-semibold text-[#0C0A08]">
                       {t('meetings.linkScenarios')}
                     </div>
-                    <div className="max-h-36 overflow-y-auto space-y-1 rounded-xl bg-[#f4f6ff]/70 border border-[#e6e9f7] p-2.5">
+                    <div className="max-h-36 overflow-y-auto space-y-1 rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-2.5">
                       {activeBrief.scenarios.map((sc) => (
-                        <label key={sc.id} className="flex items-start gap-2 text-[12px] text-[#414b70] cursor-pointer">
+                        <label key={sc.id} className="flex items-start gap-2 text-[12px] text-[#4B4947] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={selectedScenarioIds.includes(sc.id)}
@@ -624,13 +786,13 @@ export function MeetingsPage() {
                                 e.target.checked ? [...prev, sc.id] : prev.filter((id) => id !== sc.id)
                               )
                             }
-                            className="mt-0.5 accent-[#7769d8]"
+                            className="mt-0.5 accent-[#1A1919]"
                           />
                           <span>{sc.title}</span>
                         </label>
                       ))}
                     </div>
-                    <p className="text-[11px] text-[#66708f]">
+                    <p className="text-[11px] text-[#6D6C6B]">
                       {t('meetings.scopeApprovalNote')}
                     </p>
                   </div>
@@ -650,10 +812,49 @@ export function MeetingsPage() {
         </Card>
       )}
 
+      {/* Meetings created from uploaded recordings / transcripts */}
+      {uploadedMeetings.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-[17px] font-semibold text-[#0C0A08] flex items-center gap-2">
+            <FileAudio className="h-4 w-4 text-[#0C0A08]" />
+            {t('meetings.wsUploadedHeading', { count: uploadedMeetings.length })}
+          </h2>
+          <div className="space-y-3">
+            {uploadedMeetings.map((mtg) => (
+              <MeetingCard
+                key={mtg.id}
+                meeting={mtg}
+                briefId={activeBrief.id}
+                overview={overview[mtg.id]}
+                onCopilotChanged={loadOverview}
+                copilotOpen={copilotMeetingId === mtg.id}
+                onToggleCopilot={() => setCopilotMeetingId((prev) => (prev === mtg.id ? null : mtg.id))}
+                busy={busyId === mtg.id}
+                copied={false}
+                isRescheduling={false}
+                reschedLocal={reschedLocal}
+                reschedDuration={reschedDuration}
+                reschedTz={reschedTz}
+                detectedTz={detectedTz}
+                onReschedLocalChange={setReschedLocal}
+                onReschedDurationChange={setReschedDuration}
+                onReschedTzChange={setReschedTz}
+                onOpenReschedule={() => {}}
+                onCloseReschedule={() => {}}
+                onConfirmReschedule={() => {}}
+                onSync={() => {}}
+                onCopy={() => {}}
+                onCancel={() => void handleCancelMeeting(mtg)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Upcoming Meetings */}
       <section className="space-y-3">
-        <h2 className="text-[17px] font-semibold text-[#171b3c] flex items-center gap-2">
-          <Clock className="h-4 w-4 text-[#7769d8]" />
+        <h2 className="text-[17px] font-semibold text-[#0C0A08] flex items-center gap-2">
+          <Clock className="h-4 w-4 text-[#0C0A08]" />
           {t('meetings.upcomingHeading', { count: upcomingMeetings.length })}
         </h2>
 
@@ -674,6 +875,8 @@ export function MeetingsPage() {
                 key={mtg.id}
                 meeting={mtg}
                 briefId={activeBrief.id}
+                overview={overview[mtg.id]}
+                onCopilotChanged={loadOverview}
                 copilotOpen={copilotMeetingId === mtg.id}
                 onToggleCopilot={() =>
                   setCopilotMeetingId((prev) => (prev === mtg.id ? null : mtg.id))
@@ -707,7 +910,7 @@ export function MeetingsPage() {
       {/* Past & Cancelled Meetings */}
       {pastMeetings.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-[17px] font-semibold text-[#171b3c]">
+          <h2 className="text-[17px] font-semibold text-[#0C0A08]">
             {t('meetings.pastHeading', { count: pastMeetings.length })}
           </h2>
           <div className="space-y-3 opacity-85">
@@ -716,6 +919,8 @@ export function MeetingsPage() {
                 key={mtg.id}
                 meeting={mtg}
                 briefId={activeBrief.id}
+                overview={overview[mtg.id]}
+                onCopilotChanged={loadOverview}
                 copilotOpen={copilotMeetingId === mtg.id}
                 onToggleCopilot={() =>
                   setCopilotMeetingId((prev) => (prev === mtg.id ? null : mtg.id))
@@ -748,6 +953,8 @@ export function MeetingsPage() {
 interface MeetingCardProps {
   meeting: MeetingItem;
   briefId: string;
+  overview?: MeetingCopilotOverview;
+  onCopilotChanged: () => void;
   copilotOpen: boolean;
   onToggleCopilot: () => void;
   busy: boolean;
@@ -771,6 +978,8 @@ interface MeetingCardProps {
 function MeetingCard({
   meeting,
   briefId,
+  overview,
+  onCopilotChanged,
   copilotOpen,
   onToggleCopilot,
   busy,
@@ -791,7 +1000,11 @@ function MeetingCard({
   onCancel,
 }: MeetingCardProps) {
   const { t, formatDate } = useI18n();
-  const startLabel = formatDate(meeting.startTime, { dateStyle: 'medium', timeStyle: 'short' });
+  const isUpload = meeting.sourceKind === 'upload';
+  const startLabel = meeting.startTime
+    ? formatDate(meeting.startTime, { dateStyle: 'medium', timeStyle: 'short' })
+    : t('meetings.wsDateUnknown');
+  const latest = overview?.latest ?? null;
   const statusKey = MEETING_STATUS_KEYS[meeting.status];
   const conferenceKey = CONFERENCE_STATUS_KEYS[meeting.conferenceStatus];
   const isCancelled = meeting.status === 'cancelled';
@@ -801,38 +1014,54 @@ function MeetingCard({
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              tone={
-                isCancelled
-                  ? 'error'
-                  : meeting.status === 'rescheduled'
-                  ? 'warning'
-                  : 'success'
-              }
-              dot
-            >
-              {statusKey ? t(statusKey) : meeting.status}
-            </Badge>
-            <Badge tone={meeting.meetUrl ? 'lime' : 'neutral'}>
-              {meeting.meetUrl
-                ? t('meetings.meetReady')
-                : t('meetings.conferenceLabel', {
-                    status: conferenceKey ? t(conferenceKey) : meeting.conferenceStatus,
-                  })}
-            </Badge>
-            <span className="text-[12px] text-[#66708f]">
-              {startLabel} · {t('common.minutes', { count: meeting.durationMinutes })} ({meeting.timezone})
+            {isUpload ? (
+              <Badge tone="neutral">{t('meetings.wsSourceUpload')}</Badge>
+            ) : (
+              <>
+                <Badge
+                  tone={
+                    isCancelled
+                      ? 'error'
+                      : meeting.status === 'rescheduled'
+                      ? 'warning'
+                      : 'success'
+                  }
+                  dot
+                >
+                  {statusKey ? t(statusKey) : meeting.status}
+                </Badge>
+                <Badge tone={meeting.meetUrl ? 'lime' : 'neutral'}>
+                  {meeting.meetUrl
+                    ? t('meetings.meetReady')
+                    : t('meetings.conferenceLabel', {
+                        status: conferenceKey ? t(conferenceKey) : meeting.conferenceStatus,
+                      })}
+                </Badge>
+              </>
+            )}
+            {latest && (
+              <Badge tone={statusTone(latest.processingStatus)} dot>
+                {t(STATUS_LABEL[latest.processingStatus])}
+              </Badge>
+            )}
+            {overview && overview.pendingReviewCount > 0 && (
+              <Badge tone="warning">{t('meetings.wsOverviewPending', { count: overview.pendingReviewCount })}</Badge>
+            )}
+            <span className="text-[12px] text-[#6D6C6B]">
+              {startLabel}
+              {meeting.durationMinutes > 0 ? ` · ${t('common.minutes', { count: meeting.durationMinutes })}` : ''}
+              {meeting.startTime ? ` (${meeting.timezone})` : ''}
             </span>
           </div>
 
-          <h3 className="text-[16px] font-semibold text-[#171b3c]">{meeting.title}</h3>
+          <h3 className="text-[16px] font-semibold text-[#0C0A08]">{meeting.title}</h3>
           {meeting.agenda && (
-            <p className="text-[13px] text-[#414b70] whitespace-pre-wrap">{meeting.agenda}</p>
+            <p className="text-[13px] text-[#4B4947] whitespace-pre-wrap">{meeting.agenda}</p>
           )}
 
           {meeting.attendees.length > 0 && (
-            <div className="flex items-center gap-1.5 text-[12px] text-[#66708f] pt-0.5">
-              <Users className="h-3.5 w-3.5 text-[#7769d8]" />
+            <div className="flex items-center gap-1.5 text-[12px] text-[#6D6C6B] pt-0.5">
+              <Users className="h-3.5 w-3.5 text-[#0C0A08]" />
               <span>{meeting.attendees.map((a) => a.email).join(', ')}</span>
             </div>
           )}
@@ -840,15 +1069,15 @@ function MeetingCard({
 
         {!isCancelled && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {meeting.meetUrl ? (
+            {isUpload ? null : meeting.meetUrl ? (
               <>
                 <a
                   href={meeting.meetUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#171b3c] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#242a58] transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1A1919] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#2E2C2A] transition-colors"
                 >
-                  <Video className="h-3.5 w-3.5 text-[#b5aeff]" />
+                  <Video className="h-3.5 w-3.5 text-[#E4F222]" />
                   <span>{t('meetings.joinMeet')}</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
@@ -879,11 +1108,13 @@ function MeetingCard({
               leftIcon={<MessageSquare className="h-3.5 w-3.5" />}
               onClick={onToggleCopilot}
             >
-              {copilotOpen ? t('meetings.hideCopilot') : t('meetings.meetingCopilot')}
+              {copilotOpen ? t('meetings.wsCloseWorkspace') : t('meetings.wsOpenWorkspace')}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={onOpenReschedule}>
-              {t('meetings.reschedule')}
-            </Button>
+            {!isUpload && (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={onOpenReschedule}>
+                {t('meetings.reschedule')}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -898,22 +1129,22 @@ function MeetingCard({
       </div>
 
       {isRescheduling && (
-        <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#d6dbf3] p-3.5 flex flex-wrap items-end gap-3">
+        <div className="rounded-lg bg-[#F4F2F0] border border-[#D2CECB] p-3.5 flex flex-wrap items-end gap-3">
           <div>
-            <label className="block text-[11.5px] font-semibold text-[#171b3c] mb-1">{t('meetings.newDateTime')}</label>
+            <label className="block text-[11.5px] font-semibold text-[#0C0A08] mb-1">{t('meetings.newDateTime')}</label>
             <input
               type="datetime-local"
               value={reschedLocal}
               onChange={(e) => onReschedLocalChange(e.target.value)}
-              className="h-9 px-2.5 rounded-lg bg-white border border-[#d6dbf3] text-[12.5px]"
+              className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[12.5px]"
             />
           </div>
           <div>
-            <label className="block text-[11.5px] font-semibold text-[#171b3c] mb-1">{t('meetings.labelDuration')}</label>
+            <label className="block text-[11.5px] font-semibold text-[#0C0A08] mb-1">{t('meetings.labelDuration')}</label>
             <select
               value={reschedDuration}
               onChange={(e) => onReschedDurationChange(Number(e.target.value))}
-              className="h-9 px-2.5 rounded-lg bg-white border border-[#d6dbf3] text-[12.5px]"
+              className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[12.5px]"
             >
               {RESCHEDULE_DURATION_OPTIONS.map((mins) => (
                 <option key={mins} value={mins}>
@@ -923,11 +1154,11 @@ function MeetingCard({
             </select>
           </div>
           <div>
-            <label className="block text-[11.5px] font-semibold text-[#171b3c] mb-1">{t('meetings.labelTimezone')}</label>
+            <label className="block text-[11.5px] font-semibold text-[#0C0A08] mb-1">{t('meetings.labelTimezone')}</label>
             <select
               value={reschedTz}
               onChange={(e) => onReschedTzChange(e.target.value)}
-              className="h-9 px-2.5 rounded-lg bg-white border border-[#d6dbf3] text-[12.5px]"
+              className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[12.5px]"
             >
               {!TIMEZONES.includes(detectedTz) && <option value={detectedTz}>{detectedTz}</option>}
               {TIMEZONES.map((tz) => (
@@ -946,7 +1177,9 @@ function MeetingCard({
         </div>
       )}
 
-      {copilotOpen && <MeetingCopilotPanel briefId={briefId} meetingId={meeting.id} />}
+      {copilotOpen && (
+        <MeetingCopilotPanel briefId={briefId} meetingId={meeting.id} onChanged={onCopilotChanged} />
+      )}
     </Card>
   );
 }

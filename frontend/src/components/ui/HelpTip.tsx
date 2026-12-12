@@ -63,7 +63,7 @@ export const HelpTip: React.FC<HelpTipProps> = ({
         onBlur={() => setOpen(false)}
         aria-label={term ? t('ui.helpFor', { term }) : t('common.moreInfo')}
         aria-expanded={open}
-        className="inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-slate-400 hover:text-[#5B52B8] hover:bg-indigo-50/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 transition-colors cursor-pointer"
+        className="inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-slate-400 hover:text-[#0C0A08] hover:bg-indigo-50/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 transition-colors cursor-pointer"
       >
         <HelpCircle className="h-3.5 w-3.5" />
       </button>
@@ -71,14 +71,14 @@ export const HelpTip: React.FC<HelpTipProps> = ({
       {open && (
         <span
           role="tooltip"
-          className={`pointer-events-none absolute bottom-full mb-2 z-[70] w-64 rounded-xl border border-white/80 px-3 py-2.5 text-left text-xs leading-relaxed text-[#171B3C] shadow-[0_14px_34px_rgba(32,38,88,0.16)] backdrop-blur-xl ${alignClass}`}
+          className={`pointer-events-none absolute bottom-full mb-2 z-[70] w-64 rounded-lg border border-[#E5E2DF] px-3 py-2.5 text-left text-xs leading-relaxed text-[#0C0A08] shadow-[0_14px_34px_rgba(12,10,8,0.12)] ${alignClass}`}
           style={{
             background:
               'linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(235, 240, 255, 0.92) 55%, rgba(226, 232, 255, 0.90) 100%)',
           }}
         >
           {term && (
-            <span className="block font-semibold text-[#171B3C] mb-0.5">{term}</span>
+            <span className="block font-semibold text-[#0C0A08] mb-0.5">{term}</span>
           )}
           <span className="block font-normal text-slate-600">{explanation}</span>
         </span>

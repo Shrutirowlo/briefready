@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-warm-bg: #F5F6FF;
+  --color-warm-bg: #F4F2F0;
   --color-surface: #FFFFFF;
-  --color-soft-surface: #EEF1FF;
-  --color-ink: #171B3C;
-  --color-muted: #66708F;
-  --color-dark-surface: #1D2148;
-  --color-accent-lime: #7769D8;
-  --color-border-main: #D4DAF2;
-  --color-border-subtle: #E6E9F7;
+  --color-soft-surface: #EEECE8;
+  --color-ink: #0C0A08;
+  --color-muted: #6D6C6B;
+  --color-dark-surface: #1A1919;
+  --color-accent-lime: #E4F222;
+  --color-border-main: #D2CECB;
+  --color-border-subtle: #E5E2DF;
   --color-success: #18A957;
   --color-warning: #E6A23C;
   --color-error: #D9534F;
@@ -22,8 +22,8 @@
   :root {
     color-scheme: light;
     font-family: var(--font-sans);
-    background-color: #F5F6FF;
-    color: #171B3C;
+    background-color: #F4F2F0;
+    color: #0C0A08;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -32,14 +32,14 @@
 
   * {
     box-sizing: border-box;
-    border-color: #D4DAF2;
+    border-color: #D2CECB;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #F5F6FF;
-    color: #171B3C;
+    background-color: #F4F2F0;
+    color: #0C0A08;
     overflow-x: hidden;
   }
 
@@ -50,7 +50,7 @@
 
   h1, h2, h3, h4 {
     letter-spacing: -0.025em;
-    color: #171B3C;
+    color: #0C0A08;
   }
 }
 
@@ -58,57 +58,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Sleek soft glowy platform background matching landing page */
+/* Legacy helper classes kept for compatibility; they render the original flat BriefReady surfaces. */
 .br-app-bg {
-  background:
-    radial-gradient(ellipse at 12% 0%, rgba(226, 230, 255, 0.92), transparent 48%),
-    radial-gradient(ellipse at 88% 12%, rgba(204, 217, 255, 0.72), transparent 42%),
-    radial-gradient(ellipse at 50% 96%, rgba(229, 234, 255, 0.78), transparent 52%),
-    linear-gradient(135deg, #f7f8ff 0%, #eef2ff 54%, #e7edff 100%);
-  background-attachment: fixed;
+  background: #F4F2F0;
 }
 
-/* Sleek glass surfaces */
 .br-glass-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(246, 248, 255, 0.68));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 10px 28px rgba(76, 91, 150, 0.07),
-    0 1px 2px rgba(23, 27, 60, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: #FFFFFF;
+  border: 1px solid #D2CECB;
+  box-shadow: 0 1px 2px rgba(12, 10, 8, 0.03);
 }
 
 .br-glass-dark {
-  background: linear-gradient(135deg, rgba(33, 36, 77, 0.96) 0%, rgba(21, 25, 54, 0.98) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(142, 130, 233, 0.3);
-  box-shadow:
-    0 16px 36px rgba(26, 30, 72, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: #1A1919;
+  border: 1px solid #2E2C2A;
 }
 
-/* Hover 3D Glass Button base */
 .br-glass-btn {
-  position: relative;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.22s ease,
-    border-color 0.22s ease,
-    color 0.2s ease;
-}
-
-.br-glass-btn:not(:disabled):hover {
-  transform: translateY(-2px);
-}
-
-.br-glass-btn:not(:disabled):active {
-  transform: translateY(0.5px) scale(0.988);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 /* Subtle custom scrollbar */
@@ -120,11 +87,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(121, 128, 190, 0.32);
+  background: #D2CECB;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(119, 105, 216, 0.55);
+  background: #9E9B98;
 }
 
 @media print {
@@ -196,7 +163,7 @@ html[data-script="devanagari"] span {
 
 /* Visible keyboard focus for every interactive element. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid #7769d8;
+  outline: 2px solid #1A1919;
   outline-offset: 2px;
 }
 

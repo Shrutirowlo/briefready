@@ -43,6 +43,8 @@ ai_analysis_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=6
 memory_mutation_limiter = SlidingWindowRateLimiter(max_requests=40, window_seconds=60)
 google_oauth_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
 meeting_mutation_limiter = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
+# Live meeting capture streams a small batch of phrases every few seconds while a meeting is running.
+meeting_live_limiter = SlidingWindowRateLimiter(max_requests=120, window_seconds=60)
 
 
 def get_client_ip(request: Request) -> str:

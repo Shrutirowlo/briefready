@@ -223,7 +223,12 @@ def update_requirement(
     else:
         req.verification_status = "needs_review" if req.source_evidence else "unverified"
 
-    ev = next((e for e in record.evidence if e.requirement_id == req_id), None)
+    # Only the original-request evidence row is re-derived here; meeting evidence is a separate,
+    # human-reviewed record and must never be overwritten by a requirement edit.
+    ev = next(
+        (e for e in record.evidence if e.requirement_id == req_id and e.evidence_source != "meeting"),
+        None,
+    )
     ev_quote = req.source_evidence or "No direct quote found in original request"
     ev_status = "verified" if found else ("partial" if req.source_evidence else "unverified")
     if ev is not None:

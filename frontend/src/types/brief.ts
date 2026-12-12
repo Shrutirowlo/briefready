@@ -11,7 +11,7 @@ export type BriefStatus = 'ready' | 'in_review' | 'needs_clarification' | 'draft
 
 export type ScopeBucket = 'must_have' | 'should_have' | 'could_have' | 'needs_clarification';
 
-export type EvidenceSource = 'original_request' | 'client_questionnaire' | 'manual';
+export type EvidenceSource = 'original_request' | 'client_questionnaire' | 'manual' | 'meeting';
 
 export interface EvidenceSpan {
   id: string;
@@ -892,6 +892,8 @@ export interface MeetingItem {
   conferenceRequestId?: string | null;
   conferenceStatus: 'pending' | 'success' | 'failure' | 'unknown';
   status: 'scheduled' | 'rescheduled' | 'cancelled';
+  /** calendar = Google Calendar event; upload = holds an uploaded recording/transcript only. */
+  sourceKind?: 'calendar' | 'upload';
   autoApprovedChanges: boolean;
   createdAt: string;
   updatedAt: string;
@@ -1176,6 +1178,7 @@ export type ChangeRequestStatus =
   | 'in_scope'
   | 'needs_clarification'
   | 'proposed'
+  | 'under_review'
   | 'awaiting_client'
   | 'clarification_requested'
   | 'approved'
@@ -1193,11 +1196,15 @@ export interface ScopeEvidenceItem {
     | 'out_of_scope'
     | 'constraint'
     | 'approved_change'
+    | 'decision'
     | 'no_match';
   reference?: string | null;
   title: string;
   quote?: string | null;
   overlapTerms: string[];
+  sourceId?: string | null;
+  sourceLabel?: string | null;
+  polarity?: string | null;
 }
 
 export interface ClarificationQuestion {
@@ -1269,11 +1276,14 @@ export type ChangeRequestAction =
   | 'mark_in_scope'
   | 'mark_out_of_scope'
   | 'reopen'
-  | 'update_estimate';
+  | 'update_estimate'
+  | 'review'
+  | 'request_clarification'
+  | 'link_requirement';
 
 export interface ScopeRadarSummary {
   reference: {
-    basis: 'approved_agreement' | 'pending_agreement' | 'current_brief';
+    basis: 'approved_agreement' | 'no_approved_baseline' | 'pending_agreement' | 'current_brief';
     versionNumber?: number | null;
     versionStatus?: string | null;
     approvedAt?: string | null;
@@ -1361,7 +1371,14 @@ export interface MeetingSuggestionItem {
   transcriptQuote: string;
   linkedRequirementId?: string | null;
   linkedRequirementCode?: string | null;
-  reviewStatus: 'pending' | 'approved' | 'rejected';
+  reviewStatus:
+    | 'pending'
+    | 'approved'
+    | 'rejected'
+    | 'accepted'
+    | 'needs_clarification'
+    | 'reviewed'
+    | 'sent_to_scope';
   editedDetail?: string | null;
   reviewedAt?: string | null;
 }

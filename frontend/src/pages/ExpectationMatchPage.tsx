@@ -155,14 +155,14 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#7267c8]">
-            <Layers className="h-3.5 w-3.5 text-[#7769d8]" />
+          <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#0C0A08]">
+            <Layers className="h-3.5 w-3.5 text-[#0C0A08]" />
             <span>{t('expectation.eyebrow')}</span>
           </div>
-          <h1 className="text-[25px] font-semibold text-[#171b3c] mt-1">
+          <h1 className="text-[25px] font-semibold text-[#0C0A08] mt-1">
             {activeBrief.name}
           </h1>
-          <p className="text-[13.5px] text-[#66708f] mt-0.5 max-w-2xl">
+          <p className="text-[13.5px] text-[#6D6C6B] mt-0.5 max-w-2xl">
             {t('expectation.subtitle', { client: activeBrief.clientName })}
           </p>
         </div>
@@ -208,22 +208,22 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] px-4 py-3 text-[13px] text-[#A83834] flex items-center gap-2">
+        <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] px-4 py-3 text-[13px] text-[#A83834] flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {blueprint?.lastError && (
-        <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 text-[12.5px] text-[#92400E] flex items-center gap-2">
+        <div className="rounded-lg bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 text-[12.5px] text-[#92400E] flex items-center gap-2">
           <Sparkles className="h-4 w-4 shrink-0" />
           <span>{blueprint.lastError}</span>
         </div>
       )}
 
       {loading ? (
-        <Card padding="lg" className="py-14 flex items-center justify-center gap-2.5 text-[#66708f]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#7769d8]" />
+        <Card padding="lg" className="py-14 flex items-center justify-center gap-2.5 text-[#6D6C6B]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#0C0A08]" />
           <span>{t('expectation.loading')}</span>
         </Card>
       ) : !blueprint ? (
@@ -248,38 +248,38 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           {sum && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <Card padding="md">
-                <div className="text-[11.5px] text-[#66708f]">{t('expectation.metricScreens')}</div>
-                <div className="text-[21px] font-semibold text-[#171b3c] mt-1 tabular-nums">
+                <div className="text-[11.5px] text-[#6D6C6B]">{t('expectation.metricScreens')}</div>
+                <div className="text-[21px] font-semibold text-[#0C0A08] mt-1 tabular-nums">
                   {sum.totalScreens}
                 </div>
-                <div className="text-[11px] text-[#66708f]">{t('expectation.elementsCount', { count: sum.totalElements })}</div>
+                <div className="text-[11px] text-[#6D6C6B]">{t('expectation.elementsCount', { count: sum.totalElements })}</div>
               </Card>
               <Card padding="md">
-                <div className="text-[11.5px] text-[#66708f]">{t('expectation.metricAgreed')}</div>
+                <div className="text-[11.5px] text-[#6D6C6B]">{t('expectation.metricAgreed')}</div>
                 <div className="text-[21px] font-semibold text-[#18A957] mt-1 tabular-nums">
                   {sum.mutuallyConfirmedCount}
                 </div>
               </Card>
               <Card padding="md">
-                <div className="text-[11.5px] text-[#66708f]">{t('expectation.metricSuggested')}</div>
+                <div className="text-[11.5px] text-[#6D6C6B]">{t('expectation.metricSuggested')}</div>
                 <div className="text-[21px] font-semibold text-[#B45309] mt-1 tabular-nums">
                   {sum.aiSuggestedCount}
                 </div>
               </Card>
               <Card padding="md">
-                <div className="text-[11.5px] text-[#66708f]">{t('expectation.metricChanged')}</div>
-                <div className="text-[21px] font-semibold text-[#171b3c] mt-1 tabular-nums">
+                <div className="text-[11.5px] text-[#6D6C6B]">{t('expectation.metricChanged')}</div>
+                <div className="text-[21px] font-semibold text-[#0C0A08] mt-1 tabular-nums">
                   {sum.modifiedCount}
                 </div>
               </Card>
               <Card padding="md">
-                <div className="text-[11.5px] text-[#66708f]">{t('expectation.metricAdditions')}</div>
-                <div className="text-[21px] font-semibold text-[#171b3c] mt-1 tabular-nums">
+                <div className="text-[11.5px] text-[#6D6C6B]">{t('expectation.metricAdditions')}</div>
+                <div className="text-[21px] font-semibold text-[#0C0A08] mt-1 tabular-nums">
                   {sum.requestedAdditionsCount}
                 </div>
               </Card>
               <Card padding="md">
-                <div className="text-[11.5px] text-[#66708f]">{t('expectation.metricDifferences')}</div>
+                <div className="text-[11.5px] text-[#6D6C6B]">{t('expectation.metricDifferences')}</div>
                 <div className="text-[21px] font-semibold text-[#A83834] mt-1 tabular-nums">
                   {sum.unresolvedDifferencesCount}
                 </div>
@@ -288,15 +288,15 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           )}
 
           {/* 3 Workspace Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e9f7] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DF] pb-3">
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setTab('blueprint')}
-                className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer ${
+                className={`br-glass-btn px-3.5 py-1.5 rounded-lg text-[13px] font-medium cursor-pointer ${
                   tab === 'blueprint'
-                    ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
-                    : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c]'
+                    ? 'bg-[#1A1919] text-white'
+                    : 'bg-white border border-[#E5E2DF] text-[#4B4947] hover:bg-white hover:text-[#0C0A08]'
                 }`}
               >
                 {t('expectation.tabBlueprint')}
@@ -304,10 +304,10 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               <button
                 type="button"
                 onClick={() => setTab('match')}
-                className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`br-glass-btn px-3.5 py-1.5 rounded-lg text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 ${
                   tab === 'match'
-                    ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
-                    : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c]'
+                    ? 'bg-[#1A1919] text-white'
+                    : 'bg-white border border-[#E5E2DF] text-[#4B4947] hover:bg-white hover:text-[#0C0A08]'
                 }`}
               >
                 <GitCompareArrows className="h-3.5 w-3.5" />
@@ -316,10 +316,10 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               <button
                 type="button"
                 onClick={() => setTab('history')}
-                className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`br-glass-btn px-3.5 py-1.5 rounded-lg text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 ${
                   tab === 'history'
-                    ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
-                    : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c]'
+                    ? 'bg-[#1A1919] text-white'
+                    : 'bg-white border border-[#E5E2DF] text-[#4B4947] hover:bg-white hover:text-[#0C0A08]'
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
@@ -330,7 +330,7 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             <button
               type="button"
               onClick={() => navigate('/app/final-brief')}
-              className="text-[12.5px] font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline cursor-pointer"
+              className="text-[12.5px] font-semibold text-[#0C0A08] hover:text-[#0C0A08] hover:underline cursor-pointer"
             >
               {t('expectation.viewFinalBrief')}
             </button>
@@ -408,30 +408,30 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                     })}
                               </Badge>
                             </div>
-                            <h3 className="text-[16px] font-semibold text-[#171b3c] mt-2">
+                            <h3 className="text-[16px] font-semibold text-[#0C0A08] mt-2">
                               {fb.targetTitle}
                             </h3>
                           </div>
-                          <span className="text-[11.5px] text-[#66708f]">
+                          <span className="text-[11.5px] text-[#6D6C6B]">
                             {formatShortDate(fb.createdAt)}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                          <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5 space-y-1">
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#66708f]">
+                          <div className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5 space-y-1">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
                               {t('expectation.freelancerInterpretation')}
                             </div>
-                            <p className="text-[13px] text-[#171b3c]">
+                            <p className="text-[13px] text-[#0C0A08]">
                               {fb.freelancerInterpretation}
                             </p>
                           </div>
 
-                          <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5 space-y-1">
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#66708f]">
+                          <div className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5 space-y-1">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
                               {t('expectation.clientExpectation')}
                             </div>
-                            <p className="text-[13px] text-[#171b3c]">
+                            <p className="text-[13px] text-[#0C0A08]">
                               {fb.proposedChange ||
                                 fb.clientExplanation ||
                                 t('expectation.clientMarked', {
@@ -442,14 +442,14 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                 })}
                             </p>
                             {fb.proposedChange && fb.clientExplanation && (
-                              <p className="text-[12px] text-[#66708f] pt-1 border-t border-[#e6e9f7]">
+                              <p className="text-[12px] text-[#6D6C6B] pt-1 border-t border-[#E5E2DF]">
                                 {t('expectation.note', { note: fb.clientExplanation })}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="rounded-xl bg-[#f4f6ff]/70 border border-[#d6dbf3] p-3.5 space-y-3">
+                        <div className="rounded-lg bg-[#F4F2F0] border border-[#D2CECB] p-3.5 space-y-3">
                           <input
                             type="text"
                             value={notesByFb[fb.id] ?? fb.freelancerNote ?? ''}
@@ -457,7 +457,7 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                               setNotesByFb((prev) => ({ ...prev, [fb.id]: e.target.value }))
                             }
                             placeholder={t('expectation.notePlaceholder')}
-                            className="w-full h-9 px-3 rounded-xl bg-white border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:border-[#7769d8]"
+                            className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:border-[#1A1919]"
                           />
                           <div className="flex flex-wrap items-center gap-2">
                             {fb.clientAction === 'confirm' ? (
@@ -512,18 +512,18 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
               {/* Screen Status Matrix Summary */}
               <Card padding="lg" className="space-y-3">
-                <h3 className="text-[15px] font-semibold text-[#171b3c]">
+                <h3 className="text-[15px] font-semibold text-[#0C0A08]">
                   {t('expectation.ledgerTitle', { count: blueprint.screens.length })}
                 </h3>
-                <div className="divide-y divide-[#e6e9f7]">
+                <div className="divide-y divide-[#E5E2DF]">
                   {blueprint.screens.map((sc) => (
                     <div
                       key={sc.id}
                       className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]"
                     >
                       <div>
-                        <span className="font-semibold text-[#171b3c]">{sc.title}</span>
-                        <span className="text-[#66708f] ml-2">{t('expectation.screenElements', { count: sc.elements.length })}</span>
+                        <span className="font-semibold text-[#0C0A08]">{sc.title}</span>
+                        <span className="text-[#6D6C6B] ml-2">{t('expectation.screenElements', { count: sc.elements.length })}</span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <OriginBadge origin={sc.origin} viewerRole="freelancer" />
@@ -540,7 +540,7 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           {tab === 'history' && (
             <Card padding="lg" className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-[16px] font-semibold text-[#171b3c]">
+                <h2 className="text-[16px] font-semibold text-[#0C0A08]">
                   {t('expectation.historyTitle')}
                 </h2>
                 <Badge tone="neutral">{t('expectation.version', { version: blueprint.version })}</Badge>
@@ -549,17 +549,17 @@ function ExpectationMatchInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 {blueprint.revisions.map((rev) => (
                   <div
                     key={rev.id}
-                    className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5 text-[12.5px] space-y-1"
+                    className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5 text-[12.5px] space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#171b3c]">
+                      <span className="font-semibold text-[#0C0A08]">
                         {tx(`expectation.actor_${rev.actor}`, rev.actor.toUpperCase())} ·{' '}
                         {tx(`expectation.revAction_${rev.action}`, rev.action.replace(/_/g, ' '))}{' '}
                         (v{rev.version})
                       </span>
-                      <span className="text-[#66708f]">{formatShortDate(rev.createdAt)}</span>
+                      <span className="text-[#6D6C6B]">{formatShortDate(rev.createdAt)}</span>
                     </div>
-                    <p className="text-[#414b70]">{rev.detail}</p>
+                    <p className="text-[#4B4947]">{rev.detail}</p>
                   </div>
                 ))}
               </div>

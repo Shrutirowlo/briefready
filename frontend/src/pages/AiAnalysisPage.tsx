@@ -144,10 +144,10 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             <Badge tone="neutral" dot>
               {t('analysis.projectInsights')}
             </Badge>
-            <span className="text-[12.5px] text-[#66708f]">{activeBrief.clientName}</span>
+            <span className="text-[12.5px] text-[#6D6C6B]">{activeBrief.clientName}</span>
           </div>
-          <h1 className="text-[26px] font-semibold text-[#171b3c]">{activeBrief.name}</h1>
-          <p className="text-[14px] text-[#66708f] mt-1">
+          <h1 className="text-[26px] font-semibold text-[#0C0A08]">{activeBrief.name}</h1>
+          <p className="text-[14px] text-[#6D6C6B] mt-1">
             {t('analysis.subtitle')}
           </p>
         </div>
@@ -156,7 +156,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<SearchCheck className="h-4 w-4 text-[#7769d8]" />}
+            leftIcon={<SearchCheck className="h-4 w-4 text-[#0C0A08]" />}
             onClick={() => navigate('/app/evidence')}
           >
             {t('analysis.requirementSources')}
@@ -164,7 +164,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<HelpCircle className="h-4 w-4 text-[#7769d8]" />}
+            leftIcon={<HelpCircle className="h-4 w-4 text-[#0C0A08]" />}
             onClick={() => navigate('/app/questions')}
           >
             {t('analysis.questionsForClient', { count: activeBrief.questions.length })}
@@ -179,7 +179,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           <Button
             variant="primary"
             size="sm"
-            leftIcon={<Send className="h-4 w-4 text-[#b5aeff]" />}
+            leftIcon={<Send className="h-4 w-4 text-[#E4F222]" />}
             onClick={() => setShowPortalModal(true)}
           >
             {t('analysis.inviteClient')}
@@ -198,40 +198,40 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#66708f] inline-flex items-center gap-1">
+          <div className="text-[11.5px] font-medium text-[#6D6C6B] inline-flex items-center gap-1">
             {t('analysis.projectReadiness')}
             <HelpTip
               term={t('analysis.projectReadiness')}
               explanation={t('analysis.projectReadinessHelp')}
             />
           </div>
-          <div className="text-[22px] font-semibold text-[#171b3c] tabular-nums mt-1">
+          <div className="text-[22px] font-semibold text-[#0C0A08] tabular-nums mt-1">
             {scores.readinessScore}/100
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#66708f]">{t('common.statusConfirmed')}</div>
+          <div className="text-[11.5px] font-medium text-[#6D6C6B]">{t('common.statusConfirmed')}</div>
           <div className="text-[22px] font-semibold text-[#18A957] tabular-nums mt-1">
             {scores.confirmedCount}
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#66708f]">{t('common.statusUnclear')}</div>
+          <div className="text-[11.5px] font-medium text-[#6D6C6B]">{t('common.statusUnclear')}</div>
           <div className="text-[22px] font-semibold text-[#E6A23C] tabular-nums mt-1">
             {scores.unclearCount}
           </div>
         </Card>
         <Card padding="sm">
-          <div className="text-[11.5px] font-medium text-[#66708f]">{t('common.statusMissing')}</div>
+          <div className="text-[11.5px] font-medium text-[#6D6C6B]">{t('common.statusMissing')}</div>
           <div className="text-[22px] font-semibold text-[#D9534F] tabular-nums mt-1">
             {scores.missingCount}
           </div>
         </Card>
         <Card padding="sm" className="col-span-2 sm:col-span-1">
-          <div className="text-[11.5px] font-medium text-[#66708f]">{t('analysis.contradictionsRisks')}</div>
-          <div className="text-[22px] font-semibold text-[#171b3c] tabular-nums mt-1">
+          <div className="text-[11.5px] font-medium text-[#6D6C6B]">{t('analysis.contradictionsRisks')}</div>
+          <div className="text-[22px] font-semibold text-[#0C0A08] tabular-nums mt-1">
             {scores.unresolvedRisksCount}
-            <span className="text-[12px] font-normal text-[#66708f] ml-1">{t('analysis.open')}</span>
+            <span className="text-[12px] font-normal text-[#6D6C6B] ml-1">{t('analysis.open')}</span>
           </div>
         </Card>
       </div>
@@ -244,21 +244,21 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
         >
           <div>
-            <span className="text-[13.5px] font-semibold text-[#171b3c]">
+            <span className="text-[13.5px] font-semibold text-[#0C0A08]">
               {t('analysis.originalRequest')}
             </span>
-            <span className="ml-2 text-[12px] text-[#66708f]">
+            <span className="ml-2 text-[12px] text-[#6D6C6B]">
               {t('analysis.characterCount', { count: activeBrief.rawClientRequest.length })}
             </span>
           </div>
           {showRawText ? (
-            <ChevronUp className="h-4 w-4 text-[#66708f]" />
+            <ChevronUp className="h-4 w-4 text-[#6D6C6B]" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-[#66708f]" />
+            <ChevronDown className="h-4 w-4 text-[#6D6C6B]" />
           )}
         </button>
         {showRawText && (
-          <p className="mt-3 pt-3 border-t border-[#e6e9f7] text-[13.5px] text-[#414b70] leading-relaxed whitespace-pre-wrap font-mono">
+          <p className="mt-3 pt-3 border-t border-[#E5E2DF] text-[13.5px] text-[#4B4947] leading-relaxed whitespace-pre-wrap font-mono">
             {activeBrief.rawClientRequest}
           </p>
         )}
@@ -266,8 +266,8 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
 
       {/* Add Requirement Drawer */}
       {showAddForm && (
-        <Card padding="lg" className="!border-[#7769d8]/45">
-          <h2 className="text-[16px] font-semibold text-[#171b3c] mb-3">{t('analysis.addManuallyTitle')}</h2>
+        <Card padding="lg" className="!border-[#1A1919]/45">
+          <h2 className="text-[16px] font-semibold text-[#0C0A08] mb-3">{t('analysis.addManuallyTitle')}</h2>
           <form onSubmit={handleAddSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input
@@ -275,13 +275,13 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder={t('analysis.titlePlaceholder')}
-                className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                 required
               />
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as RequirementItem['category'])}
-                className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
               >
                   <option value="confirmed">{t('analysis.categoryConfirmedSupported')}</option>
                   <option value="unclear">{t('common.statusUnclear')}</option>
@@ -291,7 +291,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   <select
                     value={newImpact}
                     onChange={(e) => setNewImpact(e.target.value as ImpactLevel)}
-                    className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                   >
                     <option value="high">{t('analysis.impactHigh')}</option>
                     <option value="medium">{t('analysis.impactMedium')}</option>
@@ -300,7 +300,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                   <select
                     value={newBucket}
                     onChange={(e) => setNewBucket(e.target.value as ScopeBucket)}
-                    className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                   >
                     <option value="must_have">{t('analysis.scopeEssential')}</option>
                     <option value="should_have">{t('analysis.scopeImportant')}</option>
@@ -314,7 +314,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               value={newExplanation}
               onChange={(e) => setNewExplanation(e.target.value)}
               placeholder={t('analysis.explanationPlaceholder')}
-              className="w-full p-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+              className="w-full p-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
               required
             />
             <input
@@ -322,7 +322,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
               value={newEvidence}
               onChange={(e) => setNewEvidence(e.target.value)}
               placeholder={t('analysis.evidencePlaceholder')}
-              className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+              className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
             />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddForm(false)}>
@@ -351,10 +351,10 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer ${
+            className={`br-glass-btn px-3.5 py-1.5 rounded-lg text-[13px] font-medium cursor-pointer ${
               tab === item.id
-                ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
-                : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c] shadow-[0_2px_10px_rgba(76,91,150,0.05)]'
+                ? 'bg-[#1A1919] text-white'
+                : 'bg-white border border-[#E5E2DF] text-[#4B4947] hover:bg-white hover:text-[#0C0A08]'
             }`}
           >
             {item.label}
@@ -366,11 +366,11 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {(tab === 'all' || tab === 'risks') && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-semibold text-[#171b3c] flex items-center gap-2">
+            <h2 className="text-[17px] font-semibold text-[#0C0A08] flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-[#D9534F]" />
               {t('analysis.contradictionTitle')}
             </h2>
-            <span className="text-[12px] text-[#66708f]">
+            <span className="text-[12px] text-[#6D6C6B]">
               {t('analysis.contradictionHint')}
             </span>
           </div>
@@ -412,25 +412,25 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                     </Button>
                   </div>
 
-                  <h3 className="text-[15px] font-semibold text-[#171b3c] mt-2.5">{risk.title}</h3>
-                  <p className="text-[13px] text-[#414b70] mt-1 leading-relaxed">{risk.description}</p>
+                  <h3 className="text-[15px] font-semibold text-[#0C0A08] mt-2.5">{risk.title}</h3>
+                  <p className="text-[13px] text-[#4B4947] mt-1 leading-relaxed">{risk.description}</p>
 
                   {(risk.sourceEvidenceA || risk.sourceEvidenceB) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#e6e9f7]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#E5E2DF]">
                       {risk.sourceEvidenceA && (
-                        <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] p-2.5">
+                        <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] p-2.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#A83834] mb-1">
                             {t('analysis.statementA')}
                           </div>
-                          <p className="text-[12px] text-[#171b3c] italic">"{risk.sourceEvidenceA}"</p>
+                          <p className="text-[12px] text-[#0C0A08] italic">"{risk.sourceEvidenceA}"</p>
                         </div>
                       )}
                       {risk.sourceEvidenceB && (
-                        <div className="rounded-xl bg-[#FDF5E8] border border-[#F4D9AC] p-2.5">
+                        <div className="rounded-lg bg-[#FDF5E8] border border-[#F4D9AC] p-2.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#9E6814] mb-1">
                             {t('analysis.statementB')}
                           </div>
-                          <p className="text-[12px] text-[#171b3c] italic">"{risk.sourceEvidenceB}"</p>
+                          <p className="text-[12px] text-[#0C0A08] italic">"{risk.sourceEvidenceB}"</p>
                         </div>
                       )}
                     </div>
@@ -445,7 +445,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
       {/* Requirements List */}
       {tab !== 'risks' && (
         <section className="space-y-3">
-          <h2 className="text-[17px] font-semibold text-[#171b3c]">
+          <h2 className="text-[17px] font-semibold text-[#0C0A08]">
             {t('analysis.extractedRequirements', { count: filteredReqs.length })}
           </h2>
 
@@ -470,7 +470,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             onChange={(e) =>
                               setEditDraft((prev) => ({ ...prev, title: e.target.value }))
                             }
-                            className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13.5px] font-medium text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                            className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13.5px] font-medium text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                           />
                           <select
                             value={editDraft.category ?? req.category}
@@ -480,7 +480,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                 category: e.target.value as RequirementItem['category'],
                               }))
                             }
-                            className="h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                            className="h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                           >
                             <option value="confirmed">{t('common.statusConfirmed')}</option>
                             <option value="unclear">{t('common.statusUnclear')}</option>
@@ -495,7 +495,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                   impactLevel: e.target.value as ImpactLevel,
                                 }))
                               }
-                              className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                              className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                             >
                               <option value="high">{t('common.levelHigh')}</option>
                               <option value="medium">{t('common.levelMedium')}</option>
@@ -509,7 +509,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                                   scopeBucket: e.target.value as ScopeBucket,
                                 }))
                               }
-                              className="h-9 px-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                              className="h-9 px-2.5 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                             >
                               <option value="must_have">{t('analysis.scopeEssential')}</option>
                               <option value="should_have">{t('analysis.scopeImportant')}</option>
@@ -525,11 +525,11 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                           onChange={(e) =>
                             setEditDraft((prev) => ({ ...prev, explanation: e.target.value }))
                           }
-                          className="w-full p-2.5 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                          className="w-full p-2.5 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                         />
 
                         <div>
-                          <label className="block text-[11.5px] font-semibold text-[#66708f] mb-1">
+                          <label className="block text-[11.5px] font-semibold text-[#6D6C6B] mb-1">
                             {t('analysis.quoteLabel')}
                           </label>
                           <input
@@ -539,7 +539,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                               setEditDraft((prev) => ({ ...prev, sourceEvidence: e.target.value }))
                             }
                             placeholder={t('analysis.quotePlaceholder')}
-                            className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                            className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                           />
                         </div>
 
@@ -576,18 +576,18 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                             )}
                           </div>
 
-                          <h3 className="text-[15.5px] font-semibold text-[#171b3c]">{req.title}</h3>
-                          <p className="text-[13.5px] text-[#414b70] leading-relaxed">
+                          <h3 className="text-[15.5px] font-semibold text-[#0C0A08]">{req.title}</h3>
+                          <p className="text-[13.5px] text-[#4B4947] leading-relaxed">
                             {req.explanation}
                           </p>
 
                           {req.sourceEvidence ? (
-                            <div className="rounded-xl bg-[#f4f6ff]/85 border-l-4 border-[#18A957] px-3 py-2 text-[12.5px] text-[#414b70]">
-                              <span className="font-semibold text-[#171b3c]">{t('analysis.originalMessage')} </span>
+                            <div className="rounded-lg bg-[#F4F2F0] border-l-4 border-[#18A957] px-3 py-2 text-[12.5px] text-[#4B4947]">
+                              <span className="font-semibold text-[#0C0A08]">{t('analysis.originalMessage')} </span>
                               "{req.sourceEvidence}"
                             </div>
                           ) : (
-                            <div className="rounded-xl bg-[#FBEEED] border-l-4 border-[#D9534F] px-3 py-2 text-[12.5px] text-[#A83834]">
+                            <div className="rounded-lg bg-[#FBEEED] border-l-4 border-[#D9534F] px-3 py-2 text-[12.5px] text-[#A83834]">
                               {t('analysis.noQuoteYet')}
                             </div>
                           )}
@@ -605,7 +605,7 @@ function AiAnalysisInner({ activeBrief }: { activeBrief: ProjectBrief }) {
                           <button
                             type="button"
                             onClick={() => void deleteRequirement(activeBrief.id, req.id)}
-                            className="p-2 rounded-lg text-[#66708f] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
+                            className="p-2 rounded-lg text-[#6D6C6B] hover:text-[#D9534F] hover:bg-[#FBEEED] transition-colors cursor-pointer"
                             title={t('analysis.deleteRequirement')}
                           >
                             <Trash2 className="h-4 w-4" />

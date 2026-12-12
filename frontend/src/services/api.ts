@@ -145,7 +145,8 @@ export function buildApiError(status: number, data: unknown): ApiError {
   return err;
 }
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+/** Shared JSON request helper (cookies + CSRF + translated errors). Feature API modules reuse it. */
+export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${API_BASE}${path}`;
   const method = (init?.method ?? 'GET').toUpperCase();
   const isPublicPortal = path.startsWith('/api/client-portal/');
@@ -204,6 +205,47 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return data as T;
+}
+
+/**
+ * Authenticated multipart upload for freelancer workspace routes (cookie session + CSRF header),
+ * with upload progress and abort support. Feature API modules reuse it.
+ */
+export function apiUpload<T>(
+  path: string,
+  form: FormData,
+  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}${path}`);
+    xhr.withCredentials = true;
+    xhr.responseType = 'json';
+    const csrfToken = inMemoryCsrfToken ?? readCsrfCookie();
+    if (csrfToken) xhr.setRequestHeader('X-CSRF-Token', csrfToken);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && options.onProgress) options.onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.response as T);
+      } else {
+        if (xhr.status === 401 && unauthorizedHandler) unauthorizedHandler();
+        reject(buildApiError(xhr.status, xhr.response));
+      }
+    };
+    xhr.onerror = () =>
+      reject(new ApiError(translateErrorCode('network_error') ?? 'Network error', 0, 'network_error', true));
+    xhr.onabort = () => reject(new ApiError('Upload cancelled', 0, 'aborted', false));
+    if (options.signal) {
+      if (options.signal.aborted) {
+        reject(new ApiError('Upload cancelled', 0, 'aborted', false));
+        return;
+      }
+      options.signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    }
+    xhr.send(form);
+  });
 }
 
 export function fetchBackendHealth(): Promise<BackendHealth> {

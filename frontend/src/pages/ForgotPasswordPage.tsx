@@ -31,12 +31,12 @@ export type PasswordResetNotice =
   | { tone: 'error' | 'info'; text: string };
 
 const INPUT_CLASS =
-  'w-full h-10 px-3 rounded-xl bg-white/75 border border-[#d6dbf3] text-[13.5px] text-[#171b3c] placeholder:text-[#8a91aa] focus:outline-none focus:bg-white focus:border-[#7769d8] focus-visible:ring-2 focus-visible:ring-[#7769d8]/35 transition-colors aria-[invalid=true]:border-[#D9534F]';
+  'w-full h-10 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13.5px] text-[#0C0A08] placeholder:text-[#8E8C8A] focus:outline-none focus:bg-white focus:border-[#1A1919] focus-visible:ring-2 focus-visible:ring-[#1A1919]/35 transition-colors aria-[invalid=true]:border-[#D9534F]';
 
 const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7769d8] focus-visible:ring-offset-2';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1919] focus-visible:ring-offset-2';
 
-const TEXT_BUTTON_CLASS = `rounded-md text-[12.5px] font-medium text-[#6258bb] hover:text-[#5148a9] hover:underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:text-[#8a91aa] disabled:no-underline ${FOCUS_RING}`;
+const TEXT_BUTTON_CLASS = `rounded-md text-[12.5px] font-medium text-[#0C0A08] hover:text-[#0C0A08] hover:underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:text-[#8E8C8A] disabled:no-underline ${FOCUS_RING}`;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_LENGTH = 6;
@@ -60,9 +60,7 @@ interface PasswordResetLayoutProps {
 export function PasswordResetLayout({ subtitle, children }: PasswordResetLayoutProps) {
   const { t } = useI18n();
   return (
-    <div className="min-h-screen br-app-bg text-[#171b3c] flex flex-col justify-between px-4 py-8 sm:px-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#c9d2ff]/35 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-[#d7d0ff]/35 blur-3xl" />
+    <div className="min-h-screen br-app-bg text-[#0C0A08] flex flex-col justify-between px-4 py-8 sm:px-6 relative overflow-hidden">
       <div className="max-w-md w-full mx-auto my-auto space-y-6 relative z-10">
         <div className="flex justify-end">
           <LanguageSwitcher />
@@ -70,14 +68,14 @@ export function PasswordResetLayout({ subtitle, children }: PasswordResetLayoutP
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to="/"
-            className={`inline-flex items-center gap-1.5 rounded-xl border border-white/85 bg-white/70 px-3 py-1.5 text-[13px] font-medium text-[#414b70] shadow-xs hover:bg-white hover:text-[#171b3c] transition-colors ${FOCUS_RING}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E5E2DF] bg-white px-3 py-1.5 text-[13px] font-medium text-[#4B4947] shadow-xs hover:bg-white hover:text-[#0C0A08] transition-colors ${FOCUS_RING}`}
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('auth.backToHome')}</span>
           </Link>
           <Link
             to="/login"
-            className={`rounded-md text-[13px] font-medium text-[#6258bb] hover:text-[#5148a9] hover:underline underline-offset-2 ${FOCUS_RING}`}
+            className={`rounded-md text-[13px] font-medium text-[#0C0A08] hover:text-[#0C0A08] hover:underline underline-offset-2 ${FOCUS_RING}`}
           >
             {t('auth.signIn')}
           </Link>
@@ -87,15 +85,15 @@ export function PasswordResetLayout({ subtitle, children }: PasswordResetLayoutP
           <Link to="/" className={`rounded-lg hover:opacity-90 transition-opacity ${FOCUS_RING}`}>
             <BrandLogo size="md" />
           </Link>
-          <p className="text-[13.5px] text-[#66708f]">{subtitle}</p>
+          <p className="text-[13.5px] text-[#6D6C6B]">{subtitle}</p>
         </div>
 
         <Card padding="lg" className="space-y-5">
           {children}
-          <div className="pt-3 border-t border-[#e6e9f7] text-[13px]">
+          <div className="pt-3 border-t border-[#E5E2DF] text-[13px]">
             <Link
               to="/login"
-              className={`inline-flex items-center gap-1.5 rounded-md text-[#515a7c] hover:text-[#171b3c] font-medium ${FOCUS_RING}`}
+              className={`inline-flex items-center gap-1.5 rounded-md text-[#4B4947] hover:text-[#0C0A08] font-medium ${FOCUS_RING}`}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               {t('passwordReset.backToSignIn')}
@@ -115,12 +113,12 @@ export function PasswordResetStatus({ notice }: { notice: PasswordResetNotice | 
     <div aria-live="polite" aria-atomic="true">
       {notice &&
         (notice.tone === 'error' ? (
-          <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[#A83834]">
+          <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[#A83834]">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{text}</span>
           </div>
         ) : (
-          <div className="rounded-xl bg-[#EEF0FF] border border-[#D6D9F7] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[#3f468a]">
+          <div className="rounded-lg bg-[#EEF0FF] border border-[#D6D9F7] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[#3f468a]">
             <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{text}</span>
           </div>
@@ -145,7 +143,7 @@ function PasswordField({ id, label, value, onChange, placeholder, invalid, input
   const [visible, setVisible] = useState(false);
   return (
     <div>
-      <label htmlFor={id} className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+      <label htmlFor={id} className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
         {label}
       </label>
       <div className="relative">
@@ -166,7 +164,7 @@ function PasswordField({ id, label, value, onChange, placeholder, invalid, input
         <button
           type="button"
           onClick={() => setVisible((prev) => !prev)}
-          className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#66708f] hover:text-[#171b3c] cursor-pointer ${FOCUS_RING}`}
+          className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#6D6C6B] hover:text-[#0C0A08] cursor-pointer ${FOCUS_RING}`}
           aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')}
           aria-pressed={visible}
           aria-controls={id}
@@ -250,8 +248,8 @@ export function NewPasswordForm({ isSubmitting, onSubmit, onInvalid }: NewPasswo
         inputRef={confirmRef}
       />
 
-      <p id={noteId} className="flex items-start gap-2 text-[12px] text-[#66708f]">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#7769d8]" aria-hidden="true" />
+      <p id={noteId} className="flex items-start gap-2 text-[12px] text-[#6D6C6B]">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#0C0A08]" aria-hidden="true" />
         <span>{t('passwordReset.signOutEverywhereNote')}</span>
       </p>
 
@@ -304,12 +302,12 @@ export function PasswordResetSuccess() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-[20px] font-semibold text-[#171b3c] rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7769d8]"
+          className="text-[20px] font-semibold text-[#0C0A08] rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1919]"
         >
           {t('passwordReset.successTitle')}
         </h1>
-        <p className="text-[13.5px] text-[#414b70] mt-1.5">{t('passwordReset.successBody')}</p>
-        <p className="text-[12.5px] text-[#66708f] mt-2 inline-flex items-center gap-1.5">
+        <p className="text-[13.5px] text-[#4B4947] mt-1.5">{t('passwordReset.successBody')}</p>
+        <p className="text-[12.5px] text-[#6D6C6B] mt-2 inline-flex items-center gap-1.5">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           <span>{t('passwordReset.redirecting')}</span>
         </p>
@@ -534,30 +532,30 @@ export function ForgotPasswordPage() {
   return (
     <PasswordResetLayout subtitle={t('passwordReset.pageSubtitle')}>
       {stepLabel && (
-        <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#7769d8] -mb-3">{stepLabel}</p>
+        <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#6D6C6B] mb-2">{stepLabel}</p>
       )}
 
       {step === 'email' && (
         <div>
-          <h1 className="text-[20px] font-semibold text-[#171b3c]">{t('passwordReset.emailTitle')}</h1>
-          <p className="text-[13px] text-[#66708f] mt-1">{t('passwordReset.emailDescription')}</p>
+          <h1 className="text-[20px] font-semibold text-[#0C0A08]">{t('passwordReset.emailTitle')}</h1>
+          <p className="text-[13px] text-[#6D6C6B] mt-1">{t('passwordReset.emailDescription')}</p>
         </div>
       )}
 
       {step === 'code' && (
         <div>
-          <h1 className="text-[20px] font-semibold text-[#171b3c]">{t('passwordReset.codeTitle')}</h1>
-          <p className="text-[13px] text-[#414b70] mt-1 break-words">
+          <h1 className="text-[20px] font-semibold text-[#0C0A08]">{t('passwordReset.codeTitle')}</h1>
+          <p className="text-[13px] text-[#4B4947] mt-1 break-words">
             {t('passwordReset.codeSentTo', { email: sentToEmail })}
           </p>
-          <p className="text-[12.5px] text-[#66708f] mt-1.5">{t('passwordReset.codeDeliveryHint')}</p>
+          <p className="text-[12.5px] text-[#6D6C6B] mt-1.5">{t('passwordReset.codeDeliveryHint')}</p>
         </div>
       )}
 
       {step === 'password' && (
         <div>
-          <h1 className="text-[20px] font-semibold text-[#171b3c]">{t('passwordReset.passwordTitle')}</h1>
-          <p className="text-[13px] text-[#66708f] mt-1">{t('passwordReset.passwordDescription')}</p>
+          <h1 className="text-[20px] font-semibold text-[#0C0A08]">{t('passwordReset.passwordTitle')}</h1>
+          <p className="text-[13px] text-[#6D6C6B] mt-1">{t('passwordReset.passwordDescription')}</p>
         </div>
       )}
 
@@ -566,7 +564,7 @@ export function ForgotPasswordPage() {
       {step === 'email' && (
         <form onSubmit={handleEmailSubmit} className="space-y-4" noValidate>
           <div>
-            <label htmlFor={emailId} className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+            <label htmlFor={emailId} className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
               {t('auth.emailAddress')}
             </label>
             <input
@@ -612,7 +610,7 @@ export function ForgotPasswordPage() {
           {devOtpPreview && (
             <div
               role="note"
-              className="rounded-xl bg-[#FFF6E5] border border-[#F3D08A] px-3.5 py-2.5 text-[12.5px] text-[#8A5A00]"
+              className="rounded-lg bg-[#FFF6E5] border border-[#F3D08A] px-3.5 py-2.5 text-[12.5px] text-[#8A5A00]"
             >
               <div className="flex items-center gap-1.5 font-semibold uppercase tracking-wide text-[11.5px]">
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -625,7 +623,7 @@ export function ForgotPasswordPage() {
 
           <form onSubmit={handleVerify} className="space-y-4" noValidate>
             <div>
-              <label htmlFor={codeId} className="block text-[12.5px] font-semibold text-[#171b3c] mb-1">
+              <label htmlFor={codeId} className="block text-[12.5px] font-semibold text-[#0C0A08] mb-1">
                 {t('passwordReset.codeLabel')}
               </label>
               <input
@@ -646,13 +644,13 @@ export function ForgotPasswordPage() {
                 className={`${INPUT_CLASS} h-12 text-center font-mono text-[22px] tracking-[0.5em] disabled:opacity-60`}
                 required
               />
-              <p id={codeHintId} className="mt-1.5 text-[12px] text-[#66708f]">
+              <p id={codeHintId} className="mt-1.5 text-[12px] text-[#6D6C6B]">
                 {t('passwordReset.codeInputHint')} {t('passwordReset.codeExpiresIn', { minutes: expiresInMinutes })}
               </p>
             </div>
 
             {codeDead && (
-              <p className="flex items-start gap-2 rounded-xl bg-[#FFF6E5] border border-[#F3D08A] px-3.5 py-2.5 text-[12.5px] text-[#8A5A00]">
+              <p className="flex items-start gap-2 rounded-lg bg-[#FFF6E5] border border-[#F3D08A] px-3.5 py-2.5 text-[12.5px] text-[#8A5A00]">
                 <RotateCcw className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{t('passwordReset.requestNewCode')}</span>
               </p>

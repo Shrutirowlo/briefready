@@ -14,7 +14,7 @@ import {
 const RESET_TOKEN_ERRORS = new Set(['reset_token_invalid', 'reset_token_expired']);
 
 const LINK_BUTTON_CLASS =
-  'br-glass-btn inline-flex w-full items-center justify-center gap-2 h-11 px-5 rounded-xl text-[14px] font-semibold text-white border border-white/25 bg-gradient-to-br from-[#7769d8] to-[#5148a9] shadow-[0_6px_18px_rgba(119,105,216,0.26),inset_0_1px_0_rgba(255,255,255,0.35)] hover:from-[#8375e6] hover:to-[#5e54bd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7769d8] focus-visible:ring-offset-2';
+  'br-glass-btn inline-flex w-full items-center justify-center gap-2 h-11 px-5 rounded-lg text-[14px] font-semibold text-white border border-white/25 bg-[#1A1919] hover:bg-[#1A1919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1919] focus-visible:ring-offset-2';
 
 /**
  * Legacy page for older emailed links: /reset-password?token=...
@@ -76,7 +76,7 @@ export function ResetPasswordPage() {
   } else if (!hasToken) {
     body = (
       <div className="space-y-4">
-        <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] px-3.5 py-3 flex items-start gap-2.5 text-[13px] text-[#A83834]">
+        <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] px-3.5 py-3 flex items-start gap-2.5 text-[13px] text-[#A83834]">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <h1 className="font-semibold">{t('passwordReset.linkMissingTitle')}</h1>
@@ -102,8 +102,8 @@ export function ResetPasswordPage() {
     <PasswordResetLayout subtitle={t('passwordReset.linkSubtitle')}>
       {showFormHeading && (
         <div>
-          <h1 className="text-[20px] font-semibold text-[#171b3c]">{t('passwordReset.linkTitle')}</h1>
-          {hasToken && <p className="text-[13px] text-[#66708f] mt-1">{t('passwordReset.linkDescription')}</p>}
+          <h1 className="text-[20px] font-semibold text-[#0C0A08]">{t('passwordReset.linkTitle')}</h1>
+          {hasToken && <p className="text-[13px] text-[#6D6C6B] mt-1">{t('passwordReset.linkDescription')}</p>}
         </div>
       )}
       <PasswordResetStatus notice={notice} />

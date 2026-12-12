@@ -47,10 +47,10 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen br-app-bg flex flex-col items-center justify-center gap-3 text-[#171b3c]">
+      <div className="min-h-screen br-app-bg flex flex-col items-center justify-center gap-3 text-[#0C0A08]">
         <BrandLogo />
-        <div className="flex items-center gap-2 text-[13px] text-[#66708f]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#7769d8]" />
+        <div className="flex items-center gap-2 text-[13px] text-[#6D6C6B]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#0C0A08]" />
           <span>{t('app.verifyingSession')}</span>
         </div>
       </div>

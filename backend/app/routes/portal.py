@@ -28,6 +28,7 @@ from ..models import (
     MeetingRecord,
     QuestionnaireRecord,
 )
+from ..schemas_scope import ClientChangeRequestDetailSchema
 from ..rate_limit import (
     get_client_ip,
     portal_auth_limiter,
@@ -37,7 +38,6 @@ from ..rate_limit import (
 from ..schemas import (
     ClientChangeRequestAccessInput,
     ClientChangeRequestDecisionInput,
-    ClientChangeRequestItemSchema,
     ClientChangeRequestSubmitInput,
     ApprovedBriefVersionSchema,
     ClientAgreementApproveRequest,
@@ -676,7 +676,12 @@ def verify_portal_access(
         meeting_record_to_schema(m)
         for m in db.scalars(
             select(MeetingRecord)
-            .where(MeetingRecord.brief_id == brief.id, MeetingRecord.status != "cancelled")
+            .where(
+                MeetingRecord.brief_id == brief.id,
+                MeetingRecord.status != "cancelled",
+                # Uploaded recordings/transcripts are internal evidence, not scheduled client meetings.
+                MeetingRecord.source_kind == "calendar",
+            )
             .order_by(MeetingRecord.start_time.asc())
         ).all()
     ]
@@ -1138,14 +1143,18 @@ def _client_change_request(db: Session, inv: ClientInvitationRecord, change_id: 
     return rec
 
 
-@router.post("/client-portal/{token}/change-requests", response_model=list[ClientChangeRequestItemSchema])
+@router.post("/client-portal/{token}/change-requests", response_model=list[ClientChangeRequestDetailSchema])
 def list_client_change_requests(
     token: str,
     payload: ClientChangeRequestAccessInput,
     request: Request,
     db: Session = Depends(get_db),
-) -> list[ClientChangeRequestItemSchema]:
-    """POST (not GET) so the access code / OTP travel in the body, never in URLs or logs."""
+) -> list[ClientChangeRequestDetailSchema]:
+    """
+    POST (not GET) so the access code / OTP travel in the body, never in URLs or logs.
+    Returns only requests the freelancer shared, with the client view of the impact proposal
+    (effort / timeline / budget ranges); internal notes, rates and technical flags are never exposed.
+    """
     from ..services.scope_creep_service import ScopeCreepService
 
     portal_read_limiter.check(f"cr-read:{get_client_ip(request)}:{token[:8]}")
@@ -1156,7 +1165,7 @@ def list_client_change_requests(
 
 @router.post(
     "/client-portal/{token}/change-requests/{change_id}/decision",
-    response_model=ClientChangeRequestItemSchema,
+    response_model=ClientChangeRequestDetailSchema,
 )
 def decide_client_change_request(
     token: str,
@@ -1164,7 +1173,11 @@ def decide_client_change_request(
     payload: ClientChangeRequestDecisionInput,
     request: Request,
     db: Session = Depends(get_db),
-) -> ClientChangeRequestItemSchema:
+) -> ClientChangeRequestDetailSchema:
+    """
+    accept -> approved (scope changes in one transaction); reject -> requires a reason;
+    request_clarification -> requires a note (also used to answer the freelancer's questions).
+    """
     from ..services.scope_creep_service import ScopeCreepService
 
     portal_submit_limiter.check(f"cr-decide:{get_client_ip(request)}:{token[:8]}")
@@ -1182,7 +1195,8 @@ def decide_client_change_request(
         inv,
         event_type=f"change_request_{payload.decision}",
         actor="client",
-        detail=f"Client chose '{payload.decision}' for change request {change_id}.",
+        detail=(f"Client chose '{payload.decision}' for change request {change_id}"
+                f" (status now {result.status}, revision {result.revision})."),
     )
     db.commit()
     return result
@@ -1190,7 +1204,7 @@ def decide_client_change_request(
 
 @router.post(
     "/client-portal/{token}/change-requests/submit",
-    response_model=ClientChangeRequestItemSchema,
+    response_model=ClientChangeRequestDetailSchema,
     status_code=status.HTTP_201_CREATED,
 )
 def submit_client_change_request(
@@ -1198,7 +1212,7 @@ def submit_client_change_request(
     payload: ClientChangeRequestSubmitInput,
     request: Request,
     db: Session = Depends(get_db),
-) -> ClientChangeRequestItemSchema:
+) -> ClientChangeRequestDetailSchema:
     """A client asks for something new; it is analysed against the approved scope for the freelancer."""
     from ..services.scope_creep_service import ScopeCreepService
 

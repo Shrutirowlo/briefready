@@ -146,16 +146,16 @@ export function OverviewPage() {
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-[#7267c8]">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-[#0C0A08]">
                 {t('nav.dashboard')}
               </span>
-              <span className="text-[#c4cbed]">•</span>
-              <span className="text-[12px] font-medium text-[#66708f]">{t('dashboard.taglineShort')}</span>
+              <span className="text-[#A8A4A0]">•</span>
+              <span className="text-[12px] font-medium text-[#6D6C6B]">{t('dashboard.taglineShort')}</span>
             </div>
-            <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight text-[#171b3c] leading-tight">
+            <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight text-[#0C0A08] leading-tight">
               {t('dashboard.welcome', { name: firstName })}
             </h1>
-            <p className="text-[14.5px] text-[#66708f] mt-1 max-w-2xl">
+            <p className="text-[14.5px] text-[#6D6C6B] mt-1 max-w-2xl">
               {t('dashboard.emptyIntro')}
             </p>
           </div>
@@ -163,12 +163,12 @@ export function OverviewPage() {
 
         <Card padding="lg" className="max-w-2xl space-y-4">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#26264f] to-[#5148a9] text-[#dcd7ff] flex items-center justify-center shadow-[0_6px_16px_rgba(81,72,169,0.22)]">
+            <div className="h-10 w-10 rounded-lg bg-[#1A1919] text-[#EEECE8] flex items-center justify-center">
               <FolderKanban className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-[17px] font-semibold text-[#171b3c]">{t('dashboard.noProjectsTitle')}</h2>
-              <p className="text-[13px] text-[#66708f]">
+              <h2 className="text-[17px] font-semibold text-[#0C0A08]">{t('dashboard.noProjectsTitle')}</h2>
+              <p className="text-[13px] text-[#6D6C6B]">
                 {t('dashboard.noProjectsDescription')}
               </p>
             </div>
@@ -196,16 +196,16 @@ export function OverviewPage() {
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-[#7267c8]">
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-[#0C0A08]">
               {t('nav.dashboard')}
             </span>
-            <span className="text-[#c4cbed]">•</span>
-            <span className="text-[12px] font-medium text-[#66708f]">{t('dashboard.taglineShort')}</span>
+            <span className="text-[#A8A4A0]">•</span>
+            <span className="text-[12px] font-medium text-[#6D6C6B]">{t('dashboard.taglineShort')}</span>
           </div>
-          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight text-[#171b3c] leading-tight">
+          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight text-[#0C0A08] leading-tight">
             {t('dashboard.welcomeBack', { name: firstName })}
           </h1>
-          <p className="text-[14.5px] text-[#66708f] mt-1 max-w-2xl">
+          <p className="text-[14.5px] text-[#6D6C6B] mt-1 max-w-2xl">
             {t('dashboard.intro')}
           </p>
         </div>
@@ -214,7 +214,7 @@ export function OverviewPage() {
           <Button
             variant="secondary"
             size="md"
-            leftIcon={<GitCompareArrows className="h-4 w-4 text-[#7769d8]" />}
+            leftIcon={<GitCompareArrows className="h-4 w-4 text-[#0C0A08]" />}
             onClick={() => navigate('/app/time-machine')}
           >
             {t('nav.changeTracker')}
@@ -222,7 +222,7 @@ export function OverviewPage() {
           <Button
             variant="primary"
             size="md"
-            leftIcon={<Plus className="h-4 w-4 text-[#b5aeff]" />}
+            leftIcon={<Plus className="h-4 w-4 text-[#E4F222]" />}
             onClick={() => navigate('/app/new')}
           >
             {t('nav.newProject')}
@@ -231,20 +231,20 @@ export function OverviewPage() {
       </section>
 
       {/* Gentle Freelancer Orientation Strip */}
-      <div className="rounded-2xl bg-white/55 backdrop-blur-md border border-white/85 shadow-[0_6px_20px_rgba(76,91,150,0.05)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-xl bg-white border border-[#E5E2DF] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-2.5">
-          <Compass className="h-4 w-4 text-[#7769d8] shrink-0 mt-0.5 sm:mt-0" />
-          <p className="text-[13px] text-[#414b70]">
-            <span className="font-semibold text-[#171b3c]">{t('dashboard.whatToDoNext')}</span>{' '}
+          <Compass className="h-4 w-4 text-[#0C0A08] shrink-0 mt-0.5 sm:mt-0" />
+          <p className="text-[13px] text-[#4B4947]">
+            <span className="font-semibold text-[#0C0A08]">{t('dashboard.whatToDoNext')}</span>{' '}
             {nextStepBefore}
-            <span className="font-medium text-[#171b3c]">{t('nav.projectInsights')}</span>
+            <span className="font-medium text-[#0C0A08]">{t('nav.projectInsights')}</span>
             {nextStepAfter}
           </p>
         </div>
         <button
           type="button"
           onClick={startProductTour}
-          className="text-[12.5px] font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline whitespace-nowrap self-start sm:self-center cursor-pointer"
+          className="text-[12.5px] font-semibold text-[#0C0A08] hover:text-[#0C0A08] hover:underline whitespace-nowrap self-start sm:self-center cursor-pointer"
         >
           {t('dashboard.replayTourLink')}
         </button>
@@ -310,14 +310,14 @@ export function OverviewPage() {
         <Card padding="lg" className="lg:col-span-7 flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
-              <h2 className="text-[17px] font-semibold text-[#171b3c]">
+              <h2 className="text-[17px] font-semibold text-[#0C0A08]">
                 {t('dashboard.chartTitle')}
               </h2>
-              <p className="text-[13px] text-[#66708f] mt-0.5">
+              <p className="text-[13px] text-[#6D6C6B] mt-0.5">
                 {t('dashboard.chartSubtitle')}
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[12px] text-[#66708f]">
+            <div className="flex items-center gap-3 text-[12px] text-[#6D6C6B]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[#18A957]" />
                 {t('common.statusConfirmed')}
@@ -340,16 +340,16 @@ export function OverviewPage() {
                 margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
                 barCategoryGap="26%"
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e9f7" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EEECE8" />
                 <XAxis
                   dataKey="name"
-                  tick={{ fill: '#66708f', fontSize: 12 }}
+                  tick={{ fill: '#6D6C6B', fontSize: 12 }}
                   axisLine={{ stroke: '#d4daf2' }}
                   tickLine={false}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fill: '#66708f', fontSize: 12 }}
+                  tick={{ fill: '#6D6C6B', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -371,14 +371,14 @@ export function OverviewPage() {
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-4 pt-3.5 border-t border-[#e6e9f7] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#66708f]">
+          <div className="mt-4 pt-3.5 border-t border-[#E5E2DF] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#6D6C6B]">
             <span>
               {t('dashboard.chartFooter')}
             </span>
             <button
               type="button"
               onClick={() => navigate('/app/evidence')}
-              className="font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline cursor-pointer"
+              className="font-semibold text-[#0C0A08] hover:text-[#0C0A08] hover:underline cursor-pointer"
             >
               {t('dashboard.inspectSources')}
             </button>
@@ -389,37 +389,37 @@ export function OverviewPage() {
         <Card dark padding="lg" className="lg:col-span-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[#c8c4f5] text-[11.5px] font-semibold tracking-wide uppercase">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[#E4F222] text-[11.5px] font-semibold tracking-wide uppercase">
                 {t('dashboard.activeFocusProject')}
               </span>
-              <span className="text-[12px] text-[#b4bce0]">{activeBrief.clientName}</span>
+              <span className="text-[12px] text-[#A8A4A0]">{activeBrief.clientName}</span>
             </div>
 
             <h2 className="text-[20px] font-semibold text-white leading-snug">
               {activeBrief.name}
             </h2>
-            <p className="text-[13px] text-[#c3cae8] mt-1 line-clamp-2">
+            <p className="text-[13px] text-[#A8A4A0] mt-1 line-clamp-2">
               {activeBrief.projectContext || activeBrief.finalBrief.projectOverview}
             </p>
 
             {/* Dual Readiness vs Open Decisions Readout */}
             <div className="grid grid-cols-2 gap-3 mt-5">
-              <div className="rounded-xl bg-white/7 border border-white/12 p-3.5">
-                <div className="text-[11.5px] text-[#b4bce0] font-medium">{t('nav.projectReadiness')}</div>
+              <div className="rounded-lg bg-white/7 border border-white/12 p-3.5">
+                <div className="text-[11.5px] text-[#A8A4A0] font-medium">{t('nav.projectReadiness')}</div>
                 <div className="text-[26px] font-semibold text-white tabular-nums mt-1 leading-none">
                   {activeScores.readinessScore}
-                  <span className="text-[13px] font-normal text-[#b4bce0] ml-1">/ 100</span>
+                  <span className="text-[13px] font-normal text-[#A8A4A0] ml-1">/ 100</span>
                 </div>
                 <div className="text-[11.5px] text-[#5ce096] mt-1.5">
                   {t('dashboard.supportedRequirements', { count: activeScores.confirmedCount })}
                 </div>
               </div>
 
-              <div className="rounded-xl bg-white/7 border border-white/12 p-3.5">
-                <div className="text-[11.5px] text-[#b4bce0] font-medium">{t('nav.openDecisions')}</div>
-                <div className="text-[26px] font-semibold text-[#c5beff] tabular-nums mt-1 leading-none">
+              <div className="rounded-lg bg-white/7 border border-white/12 p-3.5">
+                <div className="text-[11.5px] text-[#A8A4A0] font-medium">{t('nav.openDecisions')}</div>
+                <div className="text-[26px] font-semibold text-[#E4F222] tabular-nums mt-1 leading-none">
                   {activeScores.openDecisionsCount}
-                  <span className="text-[13px] font-normal text-[#b4bce0] ml-1">{t('dashboard.openSuffix')}</span>
+                  <span className="text-[13px] font-normal text-[#A8A4A0] ml-1">{t('dashboard.openSuffix')}</span>
                 </div>
                 <div className="text-[11.5px] text-[#F4C46D] mt-1.5">
                   {t('dashboard.unclearOrMissing', {
@@ -430,14 +430,14 @@ export function OverviewPage() {
             </div>
 
             {/* Top Detected Conflict */}
-            <div className="mt-4 rounded-xl bg-white/7 border border-white/12 p-3.5">
+            <div className="mt-4 rounded-lg bg-white/7 border border-white/12 p-3.5">
               <div className="flex items-center gap-2 text-[12px] font-semibold text-white mb-1">
                 <AlertTriangle className="h-3.5 w-3.5 text-[#F4C46D] shrink-0" />
                 <span>
                   {topActiveRisk ? topActiveRisk.title : t('dashboard.noConflicts')}
                 </span>
               </div>
-              <p className="text-[12px] text-[#c3cae8] leading-relaxed line-clamp-2">
+              <p className="text-[12px] text-[#A8A4A0] leading-relaxed line-clamp-2">
                 {topActiveRisk
                   ? topActiveRisk.description
                   : t('dashboard.noConflictsDescription')}
@@ -471,10 +471,10 @@ export function OverviewPage() {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Recent Projects */}
         <Card padding="none" className="lg:col-span-7 overflow-hidden">
-          <div className="p-5 border-b border-[#e6e9f7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-5 border-b border-[#E5E2DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-[17px] font-semibold text-[#171b3c]">{t('dashboard.recentProjects')}</h2>
-              <p className="text-[12.5px] text-[#66708f]">
+              <h2 className="text-[17px] font-semibold text-[#0C0A08]">{t('dashboard.recentProjects')}</h2>
+              <p className="text-[12.5px] text-[#6D6C6B]">
                 {t('dashboard.recentProjectsSubtitle')}
               </p>
             </div>
@@ -494,8 +494,8 @@ export function OverviewPage() {
                   onClick={() => setStatusFilter(tab.id)}
                   className={`br-glass-btn px-2.5 py-1 rounded-lg text-[12px] font-medium cursor-pointer ${
                     statusFilter === tab.id
-                      ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_4px_12px_rgba(81,72,169,0.22)]'
-                      : 'bg-white/65 border border-white/90 text-[#515a7c] hover:bg-white hover:text-[#171b3c]'
+                      ? 'bg-[#1A1919] text-white'
+                      : 'bg-white border border-[#E5E2DF] text-[#4B4947] hover:bg-white hover:text-[#0C0A08]'
                   }`}
                 >
                   {t(tab.labelKey)}
@@ -507,7 +507,7 @@ export function OverviewPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#e6e9f7] bg-[#f4f6ff]/70 text-[11.5px] font-semibold uppercase tracking-wider text-[#66708f]">
+                <tr className="border-b border-[#E5E2DF] bg-[#F4F2F0] text-[11.5px] font-semibold uppercase tracking-wider text-[#6D6C6B]">
                   <th className="py-2.5 px-5">{t('dashboard.columnProject')}</th>
                   <th className="py-2.5 px-3">{t('dashboard.columnStatus')}</th>
                   <th className="py-2.5 px-3 w-36">{t('dashboard.columnReadiness')}</th>
@@ -515,10 +515,10 @@ export function OverviewPage() {
                   <th className="py-2.5 px-5 text-right">{t('dashboard.columnAction')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6e9f7] text-[13.5px]">
+              <tbody className="divide-y divide-[#E5E2DF] text-[13.5px]">
                 {filteredBriefs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 px-5 text-center text-[#66708f]">
+                    <td colSpan={5} className="py-10 px-5 text-center text-[#6D6C6B]">
                       {t('dashboard.noMatchingBriefs')}
                     </td>
                   </tr>
@@ -529,19 +529,19 @@ export function OverviewPage() {
                       <tr
                         key={brief.id}
                         className={`transition-colors ${
-                          isSelected ? 'bg-[#eef1ff]/75' : 'hover:bg-white/55'
+                          isSelected ? 'bg-[#F4F2F0]' : 'hover:bg-[#F4F2F0]'
                         }`}
                       >
                         <td className="py-3.5 px-5">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-[#171b3c]">{brief.name}</span>
+                            <span className="font-semibold text-[#0C0A08]">{brief.name}</span>
                             {brief.isDemo && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-[#eef1ff] text-[#5148a9] border border-[#d6dbf3]">
+                              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-[#F4F2F0] text-[#0C0A08] border border-[#D2CECB]">
                                 {t('dashboard.demoBadge')}
                               </span>
                             )}
                           </div>
-                          <div className="text-[12px] text-[#66708f] mt-0.5">
+                          <div className="text-[12px] text-[#6D6C6B] mt-0.5">
                             {brief.clientName} ·{' '}
                             {t('dashboard.updated', {
                               date: formatDate(brief.updatedAt, {
@@ -559,7 +559,7 @@ export function OverviewPage() {
                         <td className="py-3.5 px-3">
                           <ScoreBar value={scores.readinessScore} showLabel />
                         </td>
-                        <td className="py-3.5 px-3 text-right tabular-nums font-medium text-[#171b3c]">
+                        <td className="py-3.5 px-3 text-right tabular-nums font-medium text-[#0C0A08]">
                           {t('dashboard.points', { count: scores.assumptionDebtScore })}
                         </td>
                         <td className="py-3.5 px-5 text-right">
@@ -582,8 +582,8 @@ export function OverviewPage() {
             </table>
           </div>
 
-          <div className="px-5 py-3 bg-[#f4f6ff]/65 border-t border-[#e6e9f7] flex items-center justify-between text-[12.5px]">
-            <span className="text-[#66708f]">
+          <div className="px-5 py-3 bg-[#F4F2F0] border-t border-[#E5E2DF] flex items-center justify-between text-[12.5px]">
+            <span className="text-[#6D6C6B]">
               {t('dashboard.showingProjects', {
                 shown: filteredBriefs.length,
                 total: briefs.length,
@@ -592,7 +592,7 @@ export function OverviewPage() {
             <button
               type="button"
               onClick={() => navigate('/app/briefs')}
-              className="font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline cursor-pointer"
+              className="font-semibold text-[#0C0A08] hover:text-[#0C0A08] hover:underline cursor-pointer"
             >
               {t('dashboard.viewAllProjects')}
             </button>
@@ -601,64 +601,64 @@ export function OverviewPage() {
 
         {/* Decision Inbox */}
         <Card padding="none" className="lg:col-span-5 flex flex-col overflow-hidden">
-          <div className="p-5 border-b border-[#e6e9f7] flex items-center justify-between gap-3">
+          <div className="p-5 border-b border-[#E5E2DF] flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-[17px] font-semibold text-[#171b3c]">
+                <h2 className="text-[17px] font-semibold text-[#0C0A08]">
                   {t('dashboard.decisionInbox')}
                 </h2>
                 <Badge tone={decisionInbox.length > 0 ? 'warning' : 'success'}>
                   {t('dashboard.openCount', { count: decisionInbox.length })}
                 </Badge>
               </div>
-              <p className="text-[12.5px] text-[#66708f] mt-0.5">
+              <p className="text-[12.5px] text-[#6D6C6B] mt-0.5">
                 {t('dashboard.decisionInboxSubtitle')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate('/app/assumption-debt')}
-              className="text-[12.5px] font-semibold text-[#5148a9] hover:text-[#7769d8] hover:underline cursor-pointer shrink-0"
+              className="text-[12.5px] font-semibold text-[#0C0A08] hover:text-[#0C0A08] hover:underline cursor-pointer shrink-0"
             >
               {t('dashboard.openDecisionsLink')}
             </button>
           </div>
 
-          <div className="divide-y divide-[#e6e9f7] flex-1 max-h-[420px] overflow-y-auto">
+          <div className="divide-y divide-[#E5E2DF] flex-1 max-h-[420px] overflow-y-auto">
             {decisionInbox.length === 0 ? (
               <div className="p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-[#18A957] mx-auto mb-2" />
-                <div className="text-[14px] font-semibold text-[#171b3c]">
+                <div className="text-[14px] font-semibold text-[#0C0A08]">
                   {t('dashboard.allDecisionsConfirmed')}
                 </div>
-                <p className="text-[12.5px] text-[#66708f] mt-1">
+                <p className="text-[12.5px] text-[#6D6C6B] mt-1">
                   {t('dashboard.noOpenBlockers')}
                 </p>
               </div>
             ) : (
               decisionInbox.slice(0, 5).map(({ brief, decision }) => (
-                <div key={decision.id} className="p-4 hover:bg-white/55 transition-colors">
+                <div key={decision.id} className="p-4 hover:bg-[#F4F2F0] transition-colors">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        <span className="text-[11.5px] font-medium text-[#66708f] truncate max-w-[170px]">
+                        <span className="text-[11.5px] font-medium text-[#6D6C6B] truncate max-w-[170px]">
                           {brief.name}
                         </span>
-                        <span className="text-[#c4cbed]">·</span>
+                        <span className="text-[#A8A4A0]">·</span>
                         <ImpactBadge level={decision.impactLevel} />
                       </div>
-                      <h3 className="text-[13.5px] font-semibold text-[#171b3c] leading-snug">
+                      <h3 className="text-[13.5px] font-semibold text-[#0C0A08] leading-snug">
                         {decision.title}
                       </h3>
                     </div>
                   </div>
 
-                  <p className="text-[12.5px] text-[#66708f] mt-1 leading-relaxed">
+                  <p className="text-[12.5px] text-[#6D6C6B] mt-1 leading-relaxed">
                     {decision.recommendedAction}
                   </p>
 
                   <div className="flex items-center justify-between gap-2 mt-3">
-                    <span className="text-[11.5px] text-[#66708f] tabular-nums">
+                    <span className="text-[11.5px] text-[#6D6C6B] tabular-nums">
                       {t(
                         decision.dependencyCount === 1
                           ? 'dashboard.dependencyOne'

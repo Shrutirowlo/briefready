@@ -128,11 +128,11 @@ const LANGUAGE_TAG_KEYS: Record<string, TranslationKey> = {
 };
 
 const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7769d8]/60 focus-visible:ring-offset-1 focus-visible:ring-offset-white';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1919]/60 focus-visible:ring-offset-1 focus-visible:ring-offset-white';
 
 const NOTICE_STYLES: Record<NoticeTone, string> = {
   error: 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
-  info: 'border-[#d6dbf3] bg-[#f4f6ff] text-[#414b70]',
+  info: 'border-[#D2CECB] bg-[#F4F2F0] text-[#4B4947]',
   success: 'border-[#D1FAE5] bg-[#ECFDF5] text-[#065F46]',
 };
 
@@ -820,7 +820,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
     <div
       role="group"
       aria-label={t('voice.controlsLabel')}
-      className="rounded-2xl border border-white/90 bg-white/60 backdrop-blur-md p-3.5 space-y-3 shadow-[0_4px_16px_rgba(76,91,150,0.05)]"
+      className="rounded-xl border border-[#E5E2DF] bg-white p-3.5 space-y-3"
     >
       {/* Control bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -848,7 +848,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
                 aria-pressed={false}
                 aria-label={t('voice.dictateAria', { language: currentLanguageName })}
                 disabled={isBusy || recording}
-                leftIcon={<Mic className="h-3.5 w-3.5 text-[#7769d8]" />}
+                leftIcon={<Mic className="h-3.5 w-3.5 text-[#0C0A08]" />}
                 onClick={startDictation}
               >
                 {originalTranscript.trim() ? t('voice.dictateAgain') : t('voice.dictate')}
@@ -923,7 +923,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
                 speaking ? (
                   <VolumeX className="h-3.5 w-3.5 text-[#c4423e]" />
                 ) : (
-                  <Volume2 className="h-3.5 w-3.5 text-[#7769d8]" />
+                  <Volume2 className="h-3.5 w-3.5 text-[#0C0A08]" />
                 )
               }
               onClick={toggleReadAloud}
@@ -964,7 +964,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           {detectedLanguage && (
             <span
-              className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11px] font-medium text-[#4338CA]"
+              className="inline-flex items-center gap-1 rounded-full bg-[#F4F2F0] px-2.5 py-0.5 text-[11px] font-medium text-[#4338CA]"
               aria-label={t('voice.detectedLanguageAria', { language: languageNameFor(detectedLanguage) })}
             >
               <Languages className="h-3 w-3" aria-hidden="true" />
@@ -980,18 +980,18 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
       </div>
 
       {/* Capability notes */}
-      <div className="space-y-1 text-[11px] leading-snug text-[#7A8090]">
+      <div className="space-y-1 text-[11px] leading-snug text-[#8E8C8A]">
         {dictationSupported ? (
           <p className="flex items-start gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-px text-[#7769d8]" aria-hidden="true" />
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-px text-[#0C0A08]" aria-hidden="true" />
             <span>
               {t('voice.dictationPrivacy')}
               {language !== 'en' && <> {t('voice.dictationLanguageNote')}</>}
             </span>
           </p>
         ) : (
-          <p className="flex items-start gap-1.5 text-[#5B6070]">
-            <Info className="h-3.5 w-3.5 shrink-0 mt-px text-[#7769d8]" aria-hidden="true" />
+          <p className="flex items-start gap-1.5 text-[#4B4947]">
+            <Info className="h-3.5 w-3.5 shrink-0 mt-px text-[#0C0A08]" aria-hidden="true" />
             <span>{t('voice.dictationUnsupported')}</span>
           </p>
         )}
@@ -1000,7 +1000,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
             {capsState.status === 'loading' ? (
               <Loader2 className="h-3.5 w-3.5 shrink-0 mt-px motion-safe:animate-spin" aria-hidden="true" />
             ) : (
-              <Info className="h-3.5 w-3.5 shrink-0 mt-px text-[#7769d8]" aria-hidden="true" />
+              <Info className="h-3.5 w-3.5 shrink-0 mt-px text-[#0C0A08]" aria-hidden="true" />
             )}
             <span>{serverNote}</span>
           </p>
@@ -1018,18 +1018,18 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
         <div
           role="region"
           aria-label={t('voice.selectedFileLabel')}
-          className="rounded-xl border border-[#d6dbf3] bg-white/80 p-3 space-y-2.5"
+          className="rounded-lg border border-[#D2CECB] bg-white p-3 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF2FF]">
-                <FileAudio className="h-4.5 w-4.5 text-[#5148a9]" aria-hidden="true" />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F2F0]">
+                <FileAudio className="h-4.5 w-4.5 text-[#0C0A08]" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-[#171b3c]" title={selected.file.name}>
+                <p className="truncate text-[13px] font-semibold text-[#0C0A08]" title={selected.file.name}>
                   {selected.file.name}
                 </p>
-                <p className="text-[11.5px] text-[#66708f] tabular-nums">
+                <p className="text-[11.5px] text-[#6D6C6B] tabular-nums">
                   {formatSize(selected.file.size)}
                   {' · '}
                   {selected.durationLoading
@@ -1122,11 +1122,11 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
                 className="h-1.5 w-full overflow-hidden rounded-full bg-[#e4e7f5]"
               >
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#7769d8] to-[#5148a9] motion-safe:transition-[width] motion-safe:duration-200"
+                  className="h-full rounded-full bg-[#1A1919] motion-safe:transition-[width] motion-safe:duration-200"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <p className="text-[11px] text-[#5B6070] tabular-nums">
+              <p className="text-[11px] text-[#4B4947] tabular-nums">
                 {progressPercent >= 100 ? t('voice.processingAudio') : t('voice.uploading', { percent: progressPercent })}
               </p>
             </div>
@@ -1141,7 +1141,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
       )}
 
       {(busy === 'transcribing' || busy === 'analysing') && (
-        <div className="flex items-center gap-2 rounded-lg bg-[#EEF2FF] px-3 py-2 text-xs text-[#4338CA]">
+        <div className="flex items-center gap-2 rounded-lg bg-[#F4F2F0] px-3 py-2 text-xs text-[#4338CA]">
           <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
           <span>{busy === 'analysing' ? t('voice.analysing') : t('voice.transcribing')}</span>
         </div>
@@ -1158,7 +1158,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
             ) : notice.tone === 'success' ? (
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-px text-[#10B981]" aria-hidden="true" />
             ) : (
-              <Info className="h-4 w-4 shrink-0 mt-px text-[#7769d8]" aria-hidden="true" />
+              <Info className="h-4 w-4 shrink-0 mt-px text-[#0C0A08]" aria-hidden="true" />
             )}
             <span>{renderNotice(notice)}</span>
           </div>
@@ -1194,12 +1194,12 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
       <div>
         <label
           htmlFor={`${instanceId}-transcript`}
-          className="block text-[11px] font-semibold uppercase tracking-wide text-[#5B6070] mb-1"
+          className="block text-[11px] font-semibold uppercase tracking-wide text-[#4B4947] mb-1"
         >
           {t('voice.transcriptLabel')}
         </label>
         <div
-          className={`rounded-xl border bg-white focus-within:border-[#5F5FF6] focus-within:ring-2 focus-within:ring-[#7769d8]/20 ${
+          className={`rounded-lg border bg-white focus-within:border-[#1A1919] focus-within:ring-2 focus-within:ring-[#1A1919]/20 ${
             dictating ? 'border-[#c9c2f5]' : 'border-[#D4D8E1]'
           }`}
         >
@@ -1223,7 +1223,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
               });
             }}
             placeholder={placeholder || t('voice.placeholder')}
-            className="block w-full resize-y rounded-xl border-0 bg-transparent px-3 py-2 text-sm text-[#121316] focus:outline-none"
+            className="block w-full resize-y rounded-lg border-0 bg-transparent px-3 py-2 text-sm text-[#0C0A08] focus:outline-none"
           />
           {dictating && interim && (
             <p className="px-3 pb-2 -mt-1 text-sm italic text-[#8a90a8]" aria-hidden="true">
@@ -1241,7 +1241,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
         <div>
           <label
             htmlFor={`${instanceId}-translation`}
-            className="block text-[11px] font-semibold uppercase tracking-wide text-[#5B6070] mb-1"
+            className="block text-[11px] font-semibold uppercase tracking-wide text-[#4B4947] mb-1"
           >
             {t('voice.translationLabel')}
           </label>
@@ -1257,7 +1257,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
                 userEditedTranscript: true,
               });
             }}
-            className="w-full rounded-xl border border-[#C7D2FE] bg-[#F5F7FF] px-3 py-2 text-sm text-[#121316] focus:border-[#5F5FF6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7769d8]/20"
+            className="w-full rounded-lg border border-[#C7D2FE] bg-[#F4F2F0] px-3 py-2 text-sm text-[#0C0A08] focus:border-[#1A1919] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A1919]/20"
           />
         </div>
       )}
@@ -1275,7 +1275,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
               busy === 'analysing' ? (
                 <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 text-[#5F5FF6]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#1A1919]" />
               )
             }
             onClick={() => void handleAnalyzeEdited()}
@@ -1293,7 +1293,7 @@ export const VoiceRecorderControl: React.FC<VoiceRecorderControlProps> = ({
       )}
 
       {serverAvailable && (
-        <p className="flex items-center gap-1.5 text-[11px] text-[#7A8090]">
+        <p className="flex items-center gap-1.5 text-[11px] text-[#8E8C8A]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#10B981] shrink-0" aria-hidden="true" />
           <span>{t('voice.serverPrivacy')}</span>
         </p>

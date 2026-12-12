@@ -159,14 +159,14 @@ export function SettingsPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-[26px] font-semibold text-[#171b3c]">{t('settings.title')}</h1>
-        <p className="text-[14px] text-[#66708f] mt-1">
+        <h1 className="text-[26px] font-semibold text-[#0C0A08]">{t('settings.title')}</h1>
+        <p className="text-[14px] text-[#6D6C6B] mt-1">
           {t('settings.subtitle')}
         </p>
       </div>
 
       {/* Section Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#e6e9f7] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#E5E2DF] pb-3">
         {(
           [
             { id: 'workspace', label: t('settings.tabWorkspace') },
@@ -178,10 +178,10 @@ export function SettingsPage() {
             key={tab.id}
             type="button"
             onClick={() => setTab(tab.id)}
-            className={`br-glass-btn px-3.5 py-1.5 rounded-xl text-[13px] font-medium cursor-pointer ${
+            className={`br-glass-btn px-3.5 py-1.5 rounded-lg text-[13px] font-medium cursor-pointer ${
               activeTab === tab.id
-                ? 'bg-gradient-to-r from-[#26264f] to-[#5148a9] text-white shadow-[0_6px_16px_rgba(81,72,169,0.22)]'
-                : 'bg-white/65 border border-white/90 text-[#414b70] hover:bg-white hover:text-[#171b3c] shadow-[0_2px_8px_rgba(76,91,150,0.05)]'
+                ? 'bg-[#1A1919] text-white'
+                : 'bg-white border border-[#E5E2DF] text-[#4B4947] hover:bg-white hover:text-[#0C0A08]'
             }`}
           >
             {tab.label}
@@ -194,14 +194,14 @@ export function SettingsPage() {
           {/* Onboarding & Product Help */}
           <Card padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#26264f] to-[#5148a9] text-[#dcd7ff] flex items-center justify-center shadow-[0_6px_14px_rgba(81,72,169,0.22)] shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#1A1919] text-[#EEECE8] flex items-center justify-center shrink-0">
                 <Compass className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-[16px] font-semibold text-[#171b3c]">
+                <h2 className="text-[16px] font-semibold text-[#0C0A08]">
                   {t('settings.guidanceTitle')}
                 </h2>
-                <p className="text-[13px] text-[#66708f] mt-0.5">
+                <p className="text-[13px] text-[#6D6C6B] mt-0.5">
                   {t('settings.guidanceText')}
                 </p>
               </div>
@@ -210,7 +210,7 @@ export function SettingsPage() {
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<Compass className="h-3.5 w-3.5 text-[#7769d8]" />}
+              leftIcon={<Compass className="h-3.5 w-3.5 text-[#0C0A08]" />}
               onClick={startProductTour}
             >
               {t('settings.replayTour')}
@@ -220,15 +220,15 @@ export function SettingsPage() {
           {/* Interface Language */}
           <Card padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-white to-[#e6e9ff] border border-[#d6dbf5] text-[#5148a9] flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#EEECE8] border border-[#D2CECB] text-[#0C0A08] flex items-center justify-center shrink-0">
                 <Languages className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-[16px] font-semibold text-[#171b3c]">
+                <h2 className="text-[16px] font-semibold text-[#0C0A08]">
                   {t('settings.languageTitle')}
                 </h2>
-                <p className="text-[13px] text-[#66708f] mt-0.5">{t('settings.languageText')}</p>
-                <p className="text-[12px] text-[#8a91aa] mt-1">{t('settings.languageContentNote')}</p>
+                <p className="text-[13px] text-[#6D6C6B] mt-0.5">{t('settings.languageText')}</p>
+                <p className="text-[12px] text-[#8E8C8A] mt-1">{t('settings.languageContentNote')}</p>
               </div>
             </div>
 
@@ -239,51 +239,51 @@ export function SettingsPage() {
           <Card padding="lg">
             <form onSubmit={handleSaveWorkspace} className="space-y-5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#7769d8]" />
-                <h2 className="text-[16px] font-semibold text-[#171b3c]">
+                <ShieldCheck className="h-4 w-4 text-[#0C0A08]" />
+                <h2 className="text-[16px] font-semibold text-[#0C0A08]">
                   {t('settings.workspaceDefaults')}
                 </h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.displayName')}
                   </label>
                   <input
                     type="text"
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.professionalTitle')}
                   </label>
                   <input
                     type="text"
                     value={userRole}
                     onChange={(e) => setUserRole(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.studioName')}
                   </label>
                   <input
                     type="text"
                     value={studioName}
                     onChange={(e) => setStudioName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#e6e9f7]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E5E2DF]">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.defaultMode')}
                   </label>
                   <select
@@ -291,7 +291,7 @@ export function SettingsPage() {
                     onChange={(e) =>
                       setPreferredMode(e.target.value as 'auto' | 'demo' | 'gemini')
                     }
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                   >
                     <option value="auto">{t('settings.modeAuto')}</option>
                     <option value="gemini">{t('settings.modeGemini')}</option>
@@ -305,9 +305,9 @@ export function SettingsPage() {
                     type="checkbox"
                     checked={strictEvidence}
                     onChange={(e) => setStrictEvidence(e.target.checked)}
-                    className="h-4 w-4 accent-[#7769d8] cursor-pointer"
+                    className="h-4 w-4 accent-[#1A1919] cursor-pointer"
                   />
-                  <label htmlFor="strict-evidence" className="text-[13px] text-[#171b3c] cursor-pointer">
+                  <label htmlFor="strict-evidence" className="text-[13px] text-[#0C0A08] cursor-pointer">
                     {t('settings.strictEvidence')}
                   </label>
                 </div>
@@ -317,7 +317,7 @@ export function SettingsPage() {
                 <Button
                   type="submit"
                   variant="primary"
-                  leftIcon={<CheckCircle2 className="h-4 w-4 text-[#b5aeff]" />}
+                  leftIcon={<CheckCircle2 className="h-4 w-4 text-[#E4F222]" />}
                 >
                   {t('settings.saveWorkspace')}
                 </Button>
@@ -328,11 +328,11 @@ export function SettingsPage() {
           {/* Workspace Sample Projects */}
           <Card padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-[15px] font-semibold text-[#171b3c]">
-                <FolderKanban className="h-4 w-4 text-[#7769d8]" />
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-[#0C0A08]">
+                <FolderKanban className="h-4 w-4 text-[#0C0A08]" />
                 <span>{t('settings.sampleProjects', { count: briefs.length })}</span>
               </div>
-              <p className="text-[13px] text-[#66708f]">
+              <p className="text-[13px] text-[#6D6C6B]">
                 {t('settings.sampleProjectsText')}
               </p>
             </div>
@@ -366,11 +366,11 @@ export function SettingsPage() {
           </Card>
 
           {/* Optional Collapsed Developer Diagnostics */}
-          <details className="rounded-2xl border border-[#e6e9f7] bg-white/50 px-4 py-3 text-[12.5px] text-[#66708f]">
-            <summary className="cursor-pointer font-medium text-[#414b70] select-none">
+          <details className="rounded-xl border border-[#E5E2DF] bg-white px-4 py-3 text-[12.5px] text-[#6D6C6B]">
+            <summary className="cursor-pointer font-medium text-[#4B4947] select-none">
               {t('settings.devDiagnostics')}
             </summary>
-            <div className="mt-3 pt-3 border-t border-[#e6e9f7] flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-3 pt-3 border-t border-[#E5E2DF] flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-4">
                 <span>{t('settings.connectionStatus', { status: backendHealth.connected ? t('settings.online') : t('settings.offline') })}</span>
                 <span>{t('settings.smartEngineStatus', { status: backendHealth.geminiConfigured ? t('settings.configured') : t('settings.standard') })}</span>
@@ -396,8 +396,8 @@ export function SettingsPage() {
         <Card padding="lg" className="space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <User className="h-4 w-4 text-[#7769d8]" />
-              <h2 className="text-[16px] font-semibold text-[#171b3c]">{t('settings.accountOverview')}</h2>
+              <User className="h-4 w-4 text-[#0C0A08]" />
+              <h2 className="text-[16px] font-semibold text-[#0C0A08]">{t('settings.accountOverview')}</h2>
             </div>
             <Button variant="secondary" size="sm" onClick={() => navigate('/app/profile')}>
               {t('settings.editProfile')}
@@ -405,25 +405,25 @@ export function SettingsPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
-            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
-              <div className="text-[11.5px] text-[#66708f]">{t('settings.accountHolder')}</div>
-              <div className="font-semibold text-[#171b3c] mt-0.5">
+            <div className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5">
+              <div className="text-[11.5px] text-[#6D6C6B]">{t('settings.accountHolder')}</div>
+              <div className="font-semibold text-[#0C0A08] mt-0.5">
                 {profile?.fullName || freelancer?.fullName}
               </div>
             </div>
-            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
-              <div className="text-[11.5px] text-[#66708f]">{t('settings.signInEmail')}</div>
-              <div className="font-semibold text-[#171b3c] mt-0.5">{freelancer?.email}</div>
+            <div className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5">
+              <div className="text-[11.5px] text-[#6D6C6B]">{t('settings.signInEmail')}</div>
+              <div className="font-semibold text-[#0C0A08] mt-0.5">{freelancer?.email}</div>
             </div>
-            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
-              <div className="text-[11.5px] text-[#66708f]">{t('settings.accountCreated')}</div>
-              <div className="font-medium text-[#171b3c] mt-0.5">
+            <div className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5">
+              <div className="text-[11.5px] text-[#6D6C6B]">{t('settings.accountCreated')}</div>
+              <div className="font-medium text-[#0C0A08] mt-0.5">
                 {freelancer?.createdAt ? formatShortDate(freelancer.createdAt) : '—'}
               </div>
             </div>
-            <div className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] p-3.5">
-              <div className="text-[11.5px] text-[#66708f]">{t('settings.sessionExpires')}</div>
-              <div className="font-medium text-[#171b3c] mt-0.5">
+            <div className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] p-3.5">
+              <div className="text-[11.5px] text-[#6D6C6B]">{t('settings.sessionExpires')}</div>
+              <div className="font-medium text-[#0C0A08] mt-0.5">
                 {sessionExpiresAt ? formatShortDate(sessionExpiresAt) : '—'}
               </div>
             </div>
@@ -436,31 +436,31 @@ export function SettingsPage() {
           <Card padding="lg">
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#7769d8]" />
-                <h2 className="text-[16px] font-semibold text-[#171b3c]">{t('settings.changePassword')}</h2>
+                <KeyRound className="h-4 w-4 text-[#0C0A08]" />
+                <h2 className="text-[16px] font-semibold text-[#0C0A08]">{t('settings.changePassword')}</h2>
               </div>
 
               {pwError && (
-                <div className="rounded-xl bg-[#FBEEED] border border-[#F2C6C4] px-3.5 py-2.5 text-[13px] text-[#A83834]">
+                <div className="rounded-lg bg-[#FBEEED] border border-[#F2C6C4] px-3.5 py-2.5 text-[13px] text-[#A83834]">
                   {pwError}
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.currentPassword')}
                   </label>
                   <input
                     type="password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.newPassword')}
                   </label>
                   <input
@@ -468,19 +468,19 @@ export function SettingsPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t('settings.newPasswordPlaceholder')}
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-[#171b3c] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0C0A08] mb-1">
                     {t('settings.confirmNewPassword')}
                   </label>
                   <input
                     type="password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl bg-white/80 border border-[#d6dbf3] text-[13px] text-[#171b3c] focus:outline-none focus:bg-white focus:border-[#7769d8]"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-[#D2CECB] text-[13px] text-[#0C0A08] focus:outline-none focus:bg-white focus:border-[#1A1919]"
                     required
                   />
                 </div>
@@ -497,10 +497,10 @@ export function SettingsPage() {
           <Card padding="lg" className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-[#7769d8]" />
+                <Shield className="h-4 w-4 text-[#0C0A08]" />
                 <div>
-                  <h2 className="text-[16px] font-semibold text-[#171b3c]">{t('settings.activeSessions')}</h2>
-                  <p className="text-[12.5px] text-[#66708f]">
+                  <h2 className="text-[16px] font-semibold text-[#0C0A08]">{t('settings.activeSessions')}</h2>
+                  <p className="text-[12.5px] text-[#6D6C6B]">
                     {t('settings.activeSessionsText')}
                   </p>
                 </div>
@@ -511,23 +511,23 @@ export function SettingsPage() {
             </div>
 
             {loadingSessions ? (
-              <div className="text-[13px] text-[#66708f]">{t('settings.loadingSessions')}</div>
+              <div className="text-[13px] text-[#6D6C6B]">{t('settings.loadingSessions')}</div>
             ) : sessions.length === 0 ? (
-              <div className="text-[13px] text-[#66708f]">{t('settings.noSessions')}</div>
+              <div className="text-[13px] text-[#6D6C6B]">{t('settings.noSessions')}</div>
             ) : (
               <div className="space-y-2.5">
                 {sessions.map((s) => (
                   <div
                     key={s.id}
-                    className="rounded-xl bg-[#f4f6ff]/80 border border-[#e6e9f7] px-3.5 py-2.5 flex items-center justify-between gap-3 text-[12.5px]"
+                    className="rounded-lg bg-[#F4F2F0] border border-[#E5E2DF] px-3.5 py-2.5 flex items-center justify-between gap-3 text-[12.5px]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Monitor className="h-4 w-4 text-[#7769d8] shrink-0" />
+                      <Monitor className="h-4 w-4 text-[#0C0A08] shrink-0" />
                       <div className="min-w-0">
-                        <div className="font-medium text-[#171b3c] truncate">
+                        <div className="font-medium text-[#0C0A08] truncate">
                           {s.userAgent || t('settings.browserSession')}
                         </div>
-                        <div className="text-[#66708f] text-[11.5px]">
+                        <div className="text-[#6D6C6B] text-[11.5px]">
                           {t('settings.sessionDetails', { ip: s.ipAddress || t('settings.localAddress'), date: formatShortDate(s.expiresAt) })}
                         </div>
                       </div>

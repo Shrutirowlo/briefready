@@ -464,7 +464,7 @@ const ProductTourInner: React.FC<ProductTourProps> = ({
       ) : (
         <div
           aria-hidden="true"
-          className="fixed inset-0 bg-[#121634]/38-[2px] transition-opacity duration-300"
+          className="fixed inset-0 bg-[#121634]/38 backdrop-blur-[2px] transition-opacity duration-300"
         />
       )}
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useI18n } from '../../i18n';
+import { ApiError } from '../../services/api';
 import { editScopeProposalApi } from '../../services/scopeApi';
 import type { AcceptanceCriterionDraft, ProposalEditInput, ScopeRequest, TechnicalImpactItem } from '../../types/scope';
 import { fieldClass, labelClass, splitLines } from './scopeUi';
@@ -12,13 +13,15 @@ interface Props {
   onSaved: (updated: ScopeRequest) => void;
   onCancel: () => void;
   onError: (message: string) => void;
+  /** Called on a 409 (stale revision / state changed elsewhere) so the parent can reload the request. */
+  onConflict?: () => void;
 }
 
 /**
  * Edits the change-impact proposal. Budget and timeline are recalculated by the server from the hours;
  * the original system analysis is never changed. Each save bumps the revision and is recorded in history.
  */
-export function ImpactProposalEditor({ briefId, request, onSaved, onCancel, onError }: Props) {
+export function ImpactProposalEditor({ briefId, request, onSaved, onCancel, onError, onConflict }: Props) {
   const { t, tx } = useI18n();
   const impact = request.impact!;
   const [summary, setSummary] = useState(impact.requestSummary);
@@ -81,6 +84,8 @@ export function ImpactProposalEditor({ briefId, request, onSaved, onCancel, onEr
       const msg = err instanceof Error && err.message ? err.message : t('scopeCreep.actionFailed');
       setError(msg);
       onError(msg);
+      // The edits stay in the form; the parent reloads the request so the next save uses its new revision.
+      if (err instanceof ApiError && err.status === 409) onConflict?.();
     } finally {
       setSaving(false);
     }

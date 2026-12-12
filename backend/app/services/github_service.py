@@ -103,6 +103,8 @@ PR_PAGE_SIZE = 50
 PR_MAX_PAGES = 3
 COMMIT_PAGE_SIZE = 100
 ISSUE_REFRESH_CAP = 100
+REPO_PAGE_SIZE = 100
+REPO_SEARCH_MAX_PAGES = 5  # a repository name search scans at most 500 repositories
 REVIEW_FETCH_CAP = 20
 RETRY_BACKOFF_SECONDS = 0.6
 SYNC_STALE_AFTER = timedelta(minutes=5)
@@ -653,11 +655,15 @@ class GitHubService:
         try:
             return decrypt_secret(conn.encrypted_access_token)
         except ValueError:
+            # Unusable token (e.g. the encryption key changed): report it like a revoked token so the status
+            # endpoint and UI offer "Reconnect" instead of claiming the account is still connected.
+            self._mark_revoked(db, freelancer_id,
+                               detail="The stored GitHub token cannot be decrypted; connection marked revoked.")
             raise BriefReadyError(
                 "The stored GitHub token cannot be decrypted. Reconnect GitHub.", status_code=409, code="github_token_revoked"
             ) from None
 
-    def _mark_revoked(self, db: Session, freelancer_id: str) -> None:
+    def _mark_revoked(self, db: Session, freelancer_id: str, *, detail: Optional[str] = None) -> None:
         conn = self._connection(db, freelancer_id)
         if conn is None:
             return
@@ -672,7 +678,7 @@ class GitHubService:
             freelancer_id=freelancer_id,
             resource_type="github_oauth",
             resource_id=conn.id,
-            detail="GitHub returned 401 for the stored token; connection marked revoked.",
+            detail=detail or "GitHub returned 401 for the stored token; connection marked revoked.",
         )
         db.commit()
 
@@ -698,22 +704,31 @@ class GitHubService:
     def list_repositories(
         self, db: Session, freelancer_id: str, *, query: str = "", page: int = 1
     ) -> list[GitHubRepoSummarySchema]:
+        q = (query or "").strip().lower()
+        data: list = []
         with self._api(db, freelancer_id) as api:
-            resp = api.request(
-                "GET",
-                "/user/repos",
-                params={"per_page": 100, "sort": "updated", "page": max(1, page),
-                        "affiliation": "owner,collaborator,organization_member"},
-            )
-            if resp.status_code >= 400:
-                raise GitHubApiFailure(f"GitHub repository lookup failed (HTTP {resp.status_code}).", resp.status_code,
-                                       code="github_repos_failed")
-            data = resp.json()
+            # A name search filters locally, so it must look past the first 100 (most recently updated)
+            # repositories; listing without a query reads one page.
+            first = max(1, page)
+            for pg in range(first, first + (REPO_SEARCH_MAX_PAGES if q else 1)):
+                resp = api.request(
+                    "GET",
+                    "/user/repos",
+                    params={"per_page": REPO_PAGE_SIZE, "sort": "updated", "page": pg,
+                            "affiliation": "owner,collaborator,organization_member"},
+                )
+                if resp.status_code >= 400:
+                    raise GitHubApiFailure(f"GitHub repository lookup failed (HTTP {resp.status_code}).",
+                                           resp.status_code, code="github_repos_failed")
+                chunk = resp.json()
+                chunk = chunk if isinstance(chunk, list) else []
+                data.extend(chunk)
+                if len(chunk) < REPO_PAGE_SIZE or api.has_next_page(resp) is False:
+                    break
         self._mark_validated(db, freelancer_id)
         db.commit()
-        q = (query or "").strip().lower()
         repos: list[GitHubRepoSummarySchema] = []
-        for item in data if isinstance(data, list) else []:
+        for item in data:
             if not isinstance(item, dict):
                 continue
             full = str(item.get("full_name", ""))

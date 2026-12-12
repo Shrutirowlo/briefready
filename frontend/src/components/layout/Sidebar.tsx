@@ -373,7 +373,7 @@ export function Sidebar({ mobileOpen, onClose, onReplayTour }: SidebarProps) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#1A1919]/35-[2px]"
+            className="fixed inset-0 bg-[#1A1919]/35 backdrop-blur-[2px]"
             onClick={onClose}
             aria-hidden="true"
           />

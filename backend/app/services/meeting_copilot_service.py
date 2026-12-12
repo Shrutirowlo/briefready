@@ -1571,6 +1571,9 @@ class MeetingCopilotService:
             tr.transcription_provider = provider
             MeetingCopilotService._set_status(db, tr, "queued")
             return "audio"
+        if not tr.segments:
+            # e.g. a live session that captured no speech: re-running the analysis would only report an empty review.
+            raise ConflictError("There is no transcript text to analyze yet.", code="meeting_nothing_to_analyze")
         tr.attempt_count = (tr.attempt_count or 0) + 1
         MeetingCopilotService._set_status(db, tr, "queued")
         return "analysis"

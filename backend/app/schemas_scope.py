@@ -232,7 +232,8 @@ class ImpactProposalEditInput(CamelModel):
     functional_impact: Optional[list[str]] = Field(default=None, max_length=20)
     dependency_notes: Optional[list[str]] = Field(default=None, max_length=20)
     testing_impact: Optional[list[AcceptanceCriterionDraftSchema]] = Field(default=None, max_length=12)
-    technical_notes: Optional[dict[str, str]] = None
+    # area -> note; an empty note means "no note" (stored as null, so an unchanged empty field is not an edit).
+    technical_notes: Optional[dict[str, Optional[str]]] = None
     low_hours: Optional[float] = Field(default=None, gt=0, le=10_000)
     high_hours: Optional[float] = Field(default=None, gt=0, le=10_000)
     assumptions: Optional[list[str]] = Field(default=None, max_length=20)
@@ -246,14 +247,14 @@ class ImpactProposalEditInput(CamelModel):
 
     @field_validator("technical_notes")
     @classmethod
-    def _tech_keys(cls, v: Optional[dict[str, str]]) -> Optional[dict[str, str]]:
+    def _tech_keys(cls, v: Optional[dict[str, Optional[str]]]) -> Optional[dict[str, Optional[str]]]:
         if v is None:
             return None
         allowed = {"architecture", "api", "database", "integration", "infrastructure"}
         bad = set(v) - allowed
         if bad:
             raise ValueError(f"Unknown technical impact area(s): {', '.join(sorted(bad))}")
-        return {k: " ".join(str(s).split())[:1000] for k, s in v.items()}
+        return {k: (" ".join(str(s or "").split())[:1000] or None) for k, s in v.items()}
 
     @model_validator(mode="after")
     def _range(self) -> "ImpactProposalEditInput":

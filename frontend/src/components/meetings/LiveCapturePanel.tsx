@@ -175,6 +175,8 @@ export function LiveCapturePanel({
   const [language, setLanguage] = useState<TranscriptLanguage>('en');
   const [starting, setStarting] = useState<'idle' | 'mic' | 'server'>('idle');
   const [stopping, setStopping] = useState(false);
+  // Pause pressed: the recogniser is still delivering its last phrase (Resume waits for it).
+  const [pausing, setPausing] = useState(false);
   const [stopBlocked, setStopBlocked] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [interim, setInterim] = useState('');
@@ -417,6 +419,19 @@ export function LiveCapturePanel({
     setError(null);
     resumeWhenOnlineRef.current = false;
     restartCountRef.current = 0;
+    // Never run two recognisers: detach and abort one that has not finished ending yet.
+    const previous = recognitionRef.current;
+    if (previous) {
+      recognitionRef.current = null;
+      try {
+        previous.abort();
+      } catch {
+        // already stopped
+      }
+      const pending = endWaitersRef.current;
+      endWaitersRef.current = [];
+      pending.forEach((resolve) => resolve());
+    }
     const rec = new Ctor();
     rec.lang = RECOGNITION_LOCALE[current.language as TranscriptLanguage] ?? 'en-IN';
     rec.continuous = true;
@@ -489,7 +504,18 @@ export function LiveCapturePanel({
         const delay = Math.min(1000, 250 * 2 ** restartCountRef.current);
         restartCountRef.current += 1;
         window.setTimeout(() => {
-          if (!wantListeningRef.current || recognitionRef.current !== rec) return;
+          if (recognitionRef.current !== rec) return;
+          if (!wantListeningRef.current) {
+            // Paused or stopped while waiting to restart: this recogniser has already ended, so release it now
+            // (otherwise a later pause/stop waits for an end event that never comes).
+            recognitionRef.current = null;
+            const pending = endWaitersRef.current;
+            endWaitersRef.current = [];
+            pending.forEach((resolve) => resolve());
+            setPhase((prev) => (prev === 'paused' ? 'paused' : 'idle'));
+            releaseVoiceSession(voiceId);
+            return;
+          }
           try {
             rec.start();
           } catch {
@@ -597,6 +623,8 @@ export function LiveCapturePanel({
       onStarted(detail);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('meetings.wsActionError'));
+      // A session is already open (another tab, or a start whose response was lost): reload so it can be resumed.
+      if ((err as ApiErrorLike).code === 'meeting_live_session_active') onClosedRef.current?.();
     } finally {
       setStarting('idle');
     }
@@ -615,8 +643,14 @@ export function LiveCapturePanel({
 
   const handlePause = async () => {
     setPhase('paused');
-    await waitForRecogniserEnd();
-    setPhase('paused');
+    setPausing(true);
+    try {
+      await waitForRecogniserEnd();
+    } finally {
+      setPausing(false);
+    }
+    // Capture may have been resumed meanwhile: never label an active recogniser as paused.
+    if (!wantListeningRef.current) setPhase('paused');
     if (queueRef.current.length > 0) void flush(true);
   };
 
@@ -832,7 +866,7 @@ export function LiveCapturePanel({
                 variant="secondary"
                 leftIcon={<Play className="h-3.5 w-3.5" />}
                 onClick={startRecognition}
-                disabled={stopping}
+                disabled={stopping || pausing}
               >
                 {t('meetings.liveResume')}
               </Button>

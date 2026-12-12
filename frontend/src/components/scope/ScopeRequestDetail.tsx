@@ -4,7 +4,8 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { useI18n } from '../../i18n';
-import { fetchAnalysisBaselineApi, reanalyzeScopeRequestApi, scopeActionApi } from '../../services/scopeApi';
+import { ApiError } from '../../services/api';
+import { fetchAnalysisBaselineApi, getScopeRequestApi, reanalyzeScopeRequestApi, scopeActionApi } from '../../services/scopeApi';
 import type { AnalysisBaseline, BaselineRequirement, ScopeActionName, ScopeRequest } from '../../types/scope';
 import { ImpactProposalEditor } from './ImpactProposalEditor';
 import { ImpactProposalView } from './ImpactProposalView';
@@ -40,6 +41,21 @@ export function ScopeRequestDetail({ briefId, request: cr, baselineRequirements,
   const a = cr.analysis;
   const errText = (err: unknown) => (err instanceof Error && err.message ? err.message : t('scopeCreep.actionFailed'));
 
+  /**
+   * A 409 means the request changed elsewhere (client decided in the portal, another tab, stale revision):
+   * reload it so the state, revision and allowed actions shown are current instead of the stale copy.
+   */
+  const reloadAfterConflict = async () => {
+    try {
+      const fresh = await getScopeRequestApi(briefId, cr.id);
+      onUpdated(fresh);
+      if (!fresh.allowedActions.includes('edit_proposal')) setEditing(false);
+      setComposing((c) => (c && !fresh.allowedActions.includes(c) ? null : c));
+    } catch {
+      /* keep the current view; the conflict message is already shown */
+    }
+  };
+
   const run = async (action: Exclude<ScopeActionName, 'edit_proposal'>) => {
     setFormError(null);
     if (NOTE_REQUIRED[action] && !note.trim()) {
@@ -70,6 +86,7 @@ export function ScopeRequestDetail({ briefId, request: cr, baselineRequirements,
       const msg = errText(err);
       setFormError(msg);
       showToast(msg, 'error');
+      if (err instanceof ApiError && err.status === 409) void reloadAfterConflict();
     } finally {
       setPending(null);
     }
@@ -342,6 +359,7 @@ export function ScopeRequestDetail({ briefId, request: cr, baselineRequirements,
             request={cr}
             onCancel={() => setEditing(false)}
             onError={(m) => showToast(m, 'error')}
+            onConflict={() => void reloadAfterConflict()}
             onSaved={(u) => {
               onUpdated(u);
               setEditing(false);

@@ -708,6 +708,8 @@ def change_password(
     freelancer: FreelancerRecord = Depends(get_current_freelancer),
     db: Session = Depends(get_db),
 ) -> dict[str, bool | str]:
+    # Bound current-password guessing from a stolen/unattended session (per account, like login per IP).
+    auth_limiter.check(f"chpw:{freelancer.id}")
     if not verify_password(payload.current_password, freelancer.password_hash):
         raise AuthenticationError("Current password is incorrect.", code="current_password_incorrect")
     if payload.new_password != payload.confirm_password:

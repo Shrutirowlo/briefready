@@ -137,6 +137,7 @@ export const SOURCE_LABEL: Record<string, TranslationKey> = {
   audio_upload: 'meetings.wsSourceAudio',
   whisper_audio: 'meetings.wsSourceAudio',
   gemini_audio: 'meetings.wsSourceAudio',
+  google_meet_import: 'meetings.wsProviderGoogleMeet',
 };
 
 export const PROVIDER_LABEL: Record<string, TranslationKey> = {

@@ -171,20 +171,37 @@ def _ensure_columns() -> None:
             existing_cols = {c["name"] for c in inspector.get_columns(table)}
             if column not in existing_cols:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}"))
-        # Safely backfill stable BR-XXX codes for any existing requirements
+        # Safely backfill stable BR-XXX codes for any existing requirements. An uncoded requirement is
+        # displayed as BR-{position+1}, so it keeps that code; only if another requirement of the same brief
+        # already holds it does it get the next free number (never a duplicate, never a renumbering).
         missing_codes = conn.execute(
             text(
                 "SELECT id, brief_id, position FROM requirements WHERE requirement_code IS NULL OR requirement_code = '' ORDER BY brief_id, position"
             )
         ).fetchall()
         if missing_codes:
-            per_brief: dict[str, int] = {}
-            for req_id, brief_id, _pos in missing_codes:
-                idx = per_brief.get(brief_id, 0) + 1
-                per_brief[brief_id] = idx
+            from .services.mapper import next_requirement_code
+
+            taken_by_brief: dict[str, set[str]] = {}
+            for req_id, brief_id, pos in missing_codes:
+                taken = taken_by_brief.get(brief_id)
+                if taken is None:
+                    taken = {
+                        str(row[0]).strip().upper()
+                        for row in conn.execute(
+                            text(
+                                "SELECT requirement_code FROM requirements WHERE brief_id = :bid "
+                                "AND requirement_code IS NOT NULL AND requirement_code != ''"
+                            ),
+                            {"bid": brief_id},
+                        ).fetchall()
+                    }
+                    taken_by_brief[brief_id] = taken
+                code = next_requirement_code(taken, int(pos or 0))
+                taken.add(code)
                 conn.execute(
                     text("UPDATE requirements SET requirement_code = :code WHERE id = :id"),
-                    {"code": f"BR-{idx:03d}", "id": req_id},
+                    {"code": code, "id": req_id},
                 )
 
 

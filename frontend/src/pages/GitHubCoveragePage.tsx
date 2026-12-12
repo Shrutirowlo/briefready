@@ -359,7 +359,11 @@ export function GitHubCoveragePage() {
           hasRepo={Boolean(repo)}
           canUseGitHub={canUseGitHub}
           onClose={() => setSelectedReq(null)}
-          onChanged={() => void loadDashboard().catch(() => undefined)}
+          onChanged={() => {
+            void loadDashboard().catch(() => undefined);
+            // A revoked token (409 github_token_revoked) changes the connection state shown on the page.
+            void getGitHubConnectionStatus().then(setStatus).catch(() => undefined);
+          }}
           notify={(message, tone) => showToast(message, tone)}
         />
       )}

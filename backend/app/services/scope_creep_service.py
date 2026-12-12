@@ -1186,7 +1186,11 @@ class ScopeCreepService:
 
     @staticmethod
     def _can_reanalyze(rec: ChangeRequestRecord) -> bool:
-        """Only after the client answered (portal reply / question) and only with an answer not analysed yet."""
+        """Only after the client answered (portal reply / question) and only with an answer not analysed yet.
+
+        "Not analysed yet" = the client's latest portal event is newer than the latest re-analysis. (Comparing the
+        answer TEXT is wrong: a client may legitimately give the same short answer, e.g. "No", to a new question.)
+        """
         answer = (rec.client_response or "").strip()
         if not answer:
             return False
@@ -1197,11 +1201,11 @@ class ScopeCreepService:
                 return False  # waiting for the client's NEXT answer
         else:
             return False
-        if not any(e.actor_role == "client" and e.event_type.startswith("client_") for e in rec.events):
+        client_times = [e.created_at for e in rec.events if e.actor_role == "client" and e.event_type.startswith("client_")]
+        if not client_times:
             return False
-        used = ((rec.original_analysis_json or {}).get("clarification_answer") or "") if isinstance(
-            rec.original_analysis_json, dict) else ""
-        return answer not in used
+        analysed_times = [e.created_at for e in rec.events if e.event_type == "reanalysed"]
+        return not analysed_times or max(client_times) > max(analysed_times)
 
     @staticmethod
     def _client_can_reply(rec: ChangeRequestRecord) -> bool:
@@ -1880,6 +1884,17 @@ class ScopeCreepService:
                         ScopeCreepService._apply_estimate(rec, impact.effort.low_hours, impact.effort.high_hours, f"rules:{cat}", rate)
                     else:
                         rec.deadline_impact = "Needs an estimate from the freelancer"
+                else:
+                    # The kept proposal is shown again: restore its effort range, which mark_in_scope /
+                    # link_requirement cleared, so the request's estimate matches what the proposal displays.
+                    eff = rec.impact_json.get("effort") or {}
+                    if eff.get("available") and eff.get("low_hours") and eff.get("high_hours"):
+                        basis = eff.get("basis") or "rules"
+                        if basis != "freelancer" and eff.get("category"):
+                            basis = f"{basis}:{eff['category']}"
+                        ScopeCreepService._apply_estimate(rec, float(eff["low_hours"]), float(eff["high_hours"]), basis, rate)
+                    else:
+                        rec.deadline_impact = "Needs an estimate from the freelancer"
                 set_status("proposed", "reclassified_out_of_scope")
             elif action == "reopen":
                 rec.revision = (rec.revision or 1) + 1
@@ -1994,26 +2009,21 @@ class ScopeCreepService:
             )
         prev = rec.original_analysis_json if isinstance(rec.original_analysis_json, dict) else {}
         prev_round = int(prev.get("analysis_round") or 1)
-        answers: list[str] = []
-        for h in rec.analysis_history_json or []:
-            ans = ((h or {}).get("analysis") or {}).get("clarification_answer") if isinstance(h, dict) else None
-            if ans and ans not in answers:
-                answers.append(ans)
-        if prev.get("clarification_answer") and prev["clarification_answer"] not in answers:
-            answers.append(prev["clarification_answer"])
-        latest = (rec.client_response or "").strip()
-        if latest and latest not in answers:
-            answers.append(latest)
-        answer_text = "\n".join(answers)[:8000]
+        # The previous analysis already holds every earlier answer (cumulative); append only the new one.
+        answers = [a for a in ((prev.get("clarification_answer") or "").strip(), (rec.client_response or "").strip()) if a]
+        answer_text = "\n".join(answers)[-8000:]
+        # Classify the client's words only: a template label such as "Client clarification:" would otherwise be
+        # tokenised as a requested capability and could flip an insufficient-evidence request to OUT_OF_SCOPE.
+        analysis_text = f"{rec.request_text}\n\n{answer_text}"
         text = f"{rec.request_text}\n\nClient clarification: {answer_text}"
 
         ref = ScopeCreepService.resolve_reference(db, brief)
-        result = ScopeCreepService.classify(ref, rec.title, text)
+        result = ScopeCreepService.classify(ref, rec.title, analysis_text)
         result = ScopeCreepService._maybe_refine_with_gemini(brief, ref, rec.title, text, result, "auto")
         if rec.related_requirement_id:
             linked = ScopeCreepService._baseline_requirement(ref, rec.related_requirement_id)
             if linked is not None and linked.reference and linked.reference not in result.related_codes:
-                terms = sorted(tokenize(f"{rec.title} {text}") & linked.tokens)
+                terms = sorted(tokenize(f"{rec.title} {analysis_text}") & linked.tokens)
                 excerpt = linked.best_clause(terms)
                 result.evidence.append({
                     "kind": "requirement", "reference": linked.reference, "title": linked.title, "quote": excerpt,
@@ -2023,7 +2033,7 @@ class ScopeCreepService:
                 })
                 result.related_codes = (result.related_codes + [linked.reference])[:6]
         rate = ScopeCreepService._rate_info(db, freelancer_id)
-        missing = ScopeCreepService._missing_information(rec.title, text, result)
+        missing = ScopeCreepService._missing_information(rec.title, analysis_text, result)
         analysis = ScopeCreepService._build_analysis(ref, result, missing, prev.get("source_excerpt"))
         analysis.analysis_round = prev_round + 1
         analysis.clarification_answer = answer_text or None

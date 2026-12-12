@@ -124,6 +124,8 @@ export function MeetingsPage() {
 
   const [copiedMeetingId, setCopiedMeetingId] = useState<string | null>(null);
   const [copilotMeetingId, setCopilotMeetingId] = useState<string | null>(null);
+  // Bumped after a Google Meet import so an already open workspace reloads and shows the new transcript.
+  const [copilotReload, setCopilotReload] = useState(0);
   const [overview, setOverview] = useState<Record<string, MeetingCopilotOverview>>({});
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [uploadTitle, setUploadTitle] = useState('');
@@ -392,6 +394,7 @@ export function MeetingsPage() {
       prev.some((m) => m.id === meeting.id) ? prev.map((m) => (m.id === meeting.id ? meeting : m)) : [...prev, meeting]
     );
     setCopilotMeetingId(meeting.id);
+    setCopilotReload((n) => n + 1);
     loadOverview();
   };
 
@@ -828,6 +831,7 @@ export function MeetingsPage() {
                 overview={overview[mtg.id]}
                 onCopilotChanged={loadOverview}
                 copilotOpen={copilotMeetingId === mtg.id}
+                copilotReloadKey={copilotReload}
                 onToggleCopilot={() => setCopilotMeetingId((prev) => (prev === mtg.id ? null : mtg.id))}
                 busy={busyId === mtg.id}
                 copied={false}
@@ -878,6 +882,7 @@ export function MeetingsPage() {
                 overview={overview[mtg.id]}
                 onCopilotChanged={loadOverview}
                 copilotOpen={copilotMeetingId === mtg.id}
+                copilotReloadKey={copilotReload}
                 onToggleCopilot={() =>
                   setCopilotMeetingId((prev) => (prev === mtg.id ? null : mtg.id))
                 }
@@ -922,6 +927,7 @@ export function MeetingsPage() {
                 overview={overview[mtg.id]}
                 onCopilotChanged={loadOverview}
                 copilotOpen={copilotMeetingId === mtg.id}
+                copilotReloadKey={copilotReload}
                 onToggleCopilot={() =>
                   setCopilotMeetingId((prev) => (prev === mtg.id ? null : mtg.id))
                 }
@@ -956,6 +962,8 @@ interface MeetingCardProps {
   overview?: MeetingCopilotOverview;
   onCopilotChanged: () => void;
   copilotOpen: boolean;
+  /** Changing it remounts the open copilot workspace (fresh transcript list). */
+  copilotReloadKey?: number;
   onToggleCopilot: () => void;
   busy: boolean;
   copied: boolean;
@@ -981,6 +989,7 @@ function MeetingCard({
   overview,
   onCopilotChanged,
   copilotOpen,
+  copilotReloadKey = 0,
   onToggleCopilot,
   busy,
   copied,
@@ -1178,7 +1187,12 @@ function MeetingCard({
       )}
 
       {copilotOpen && (
-        <MeetingCopilotPanel briefId={briefId} meetingId={meeting.id} onChanged={onCopilotChanged} />
+        <MeetingCopilotPanel
+          key={copilotReloadKey}
+          briefId={briefId}
+          meetingId={meeting.id}
+          onChanged={onCopilotChanged}
+        />
       )}
     </Card>
   );

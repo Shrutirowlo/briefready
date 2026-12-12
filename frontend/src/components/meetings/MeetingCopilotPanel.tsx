@@ -151,6 +151,12 @@ export function MeetingCopilotPanel({ briefId, meetingId, onChanged }: MeetingCo
   }, [briefId, meetingId, selectedId, status, loadDetail, onChanged]);
 
   const selectTranscript = async (tr: TranscriptStatus) => {
+    if (tr.processingStatus === 'live' && detail?.id === tr.id) {
+      // Already showing this live session: reloading it would remount the capture panel and stop the microphone.
+      setShowUpload(false);
+      setShowLiveSetup(false);
+      return;
+    }
     setSelectedId(tr.id);
     setStatus(tr);
     setDetail(null);
@@ -172,7 +178,9 @@ export function MeetingCopilotPanel({ briefId, meetingId, onChanged }: MeetingCo
     setStatus(st);
     setDetail(null);
     setShowUpload(false);
-    showToast(t('meetings.wsUploadStarted'), 'success');
+    // e.g. a recording sent while no transcription provider is configured is stored as failed right away.
+    if (st.processingStatus === 'failed') showToast(t('meetings.wsStatusFailed'), 'error');
+    else showToast(t('meetings.wsUploadStarted'), 'success');
     if (!isActive(st) && st.processingStatus === 'ready_for_review') void loadDetail(st.id);
     onChanged?.();
   };
@@ -195,6 +203,8 @@ export function MeetingCopilotPanel({ briefId, meetingId, onChanged }: MeetingCo
 
   const handleLiveClosed = useCallback(() => {
     setInterim('');
+    // Show whichever session the reload finds open (the start form would otherwise hide its transcript).
+    setShowLiveSetup(false);
     void loadAll();
   }, [loadAll]);
 
@@ -226,7 +236,9 @@ export function MeetingCopilotPanel({ briefId, meetingId, onChanged }: MeetingCo
       setTranscripts((prev) => prev.map((x) => (x.id === next.id ? next : x)));
       setRetryFile(null);
       if (retryInputRef.current) retryInputRef.current.value = '';
-      showToast(t('meetings.wsRetryStarted'), 'info');
+      // Without a transcription provider the server answers "failed" again immediately instead of queueing.
+      if (next.processingStatus === 'failed') showToast(t('meetings.wsStatusFailed'), 'error');
+      else showToast(t('meetings.wsRetryStarted'), 'info');
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('meetings.wsRetryError'), 'error');
     } finally {
@@ -600,7 +612,8 @@ export function MeetingCopilotPanel({ briefId, meetingId, onChanged }: MeetingCo
               <TranscriptViewer
                 segments={detail.segments}
                 rawTranscript={detail.rawTranscript}
-                hasTimestamps={detail.hasTimestamps}
+                // Every live phrase is timestamped; before the first one arrives there is nothing to warn about.
+                hasTimestamps={detail.hasTimestamps || detail.processingStatus === 'live'}
                 focusSegmentId={focus.segmentId}
                 focusQuote={focus.quote}
                 focusNonce={focus.nonce}

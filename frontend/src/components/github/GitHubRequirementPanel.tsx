@@ -15,6 +15,7 @@ import {
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { useI18n } from '../../i18n';
+import { ApiError } from '../../services/api';
 import {
   createGitHubIssueForRequirement,
   dismissGitHubWorkLink,
@@ -140,6 +141,11 @@ export function GitHubRequirementPanel({ briefId, requirementId, hasRepo, canUse
       return true;
     } catch (err) {
       notify(errorMessage(err, t('github.loadDetailFailed')), 'error');
+      // 409 = the mapping changed elsewhere or the GitHub token was revoked: reload instead of showing stale state.
+      if (err instanceof ApiError && err.status === 409) {
+        void load();
+        onChanged();
+      }
       return false;
     } finally {
       setBusy(false);

@@ -84,6 +84,19 @@ export function setOnUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+/**
+ * Only a 401 that means "the workspace session is gone" may sign the user out locally. Other 401s
+ * (wrong current password, rejected Jira API token, expired Jira authorization) are ordinary,
+ * recoverable errors for the action and must not end a still-valid session.
+ */
+const SESSION_LOSS_CODES = new Set(['authentication_required', 'session_expired', 'account_inactive']);
+
+function isSessionLoss(status: number, data: unknown): boolean {
+  if (status !== 401) return false;
+  const code = (data as { error?: unknown } | null)?.error;
+  return typeof code !== 'string' || !code || SESSION_LOSS_CODES.has(code);
+}
+
 function readCsrfCookie(): string | null {
   if (typeof document === 'undefined') return null;
   const match = document.cookie.match(/(?:^|;\s*)briefready_csrf=([^;]+)/);
@@ -198,7 +211,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !isPublicPortal && !isAuthBootstrap && unauthorizedHandler) {
+    if (isSessionLoss(response.status, data) && !isPublicPortal && !isAuthBootstrap && unauthorizedHandler) {
       unauthorizedHandler();
     }
     throw buildApiError(response.status, data);
@@ -230,7 +243,7 @@ export function apiUpload<T>(
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(xhr.response as T);
       } else {
-        if (xhr.status === 401 && unauthorizedHandler) unauthorizedHandler();
+        if (isSessionLoss(xhr.status, xhr.response) && unauthorizedHandler) unauthorizedHandler();
         reject(buildApiError(xhr.status, xhr.response));
       }
     };
